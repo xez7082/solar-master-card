@@ -6,256 +6,92 @@ import {
 
 /**
  * ==========================================
- * 🧠 ÉDITEUR VISUEL — SOLAR MASTER CARD
+ * 🧠 ÉDITEUR DE CONFIGURATION COMPLET
  * ==========================================
  */
 class SolarMasterCardEditor extends LitElement {
-  static get properties() {
-    return { hass: {}, _config: {}, _tab: { type: String }, _open: { type: Object } };
-  }
-  constructor() {
-    super();
-    this._tab  = 'solar';
-    this._open = { apparence: true, reseau: true, production: true };
-  }
-  setConfig(config) { this._config = { ...config }; }
+  static get properties() { return { hass: {}, _config: {}, _selectedTab: { type: String } }; }
+  constructor() { super(); this._selectedTab = 'tab_solar'; }
+  setConfig(config) { this._config = config; }
 
-  _set(key, value) {
-    if (!this._config) return;
-    this._config = { ...this._config, [key]: value };
-    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: this._config }, bubbles: true, composed: true }));
-  }
-  _formChanged(ev) {
-    if (!this._config) return;
-    this._config = { ...this._config, ...ev.detail.value };
-    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: this._config }, bubbles: true, composed: true }));
-  }
-  _toggle(section) {
-    this._open = { ...this._open, [section]: !this._open[section] };
-    this.requestUpdate();
-  }
-
-  _form(schema) {
-    return html`<ha-form .hass=${this.hass} .data=${this._config} .schema=${schema} @value-changed=${this._formChanged}></ha-form>`;
-  }
-
-  _section(key, icon, title, desc, color, content) {
-    const open = this._open[key] !== false;
-    return html`
-      <div class="section" style="--sc:${color}">
-        <div class="section-head" @click=${() => this._toggle(key)}>
-          <div class="section-icon">${icon}</div>
-          <div class="section-info">
-            <div class="section-title">${title}</div>
-            <div class="section-desc">${desc}</div>
-          </div>
-          <div class="section-chevron">${open ? '▲' : '▼'}</div>
-        </div>
-        ${open ? html`<div class="section-body">${content}</div>` : ''}
-      </div>`;
-  }
-
-  _panelSection(i) {
-    const colors = ['', '#ffc107', '#00e5ff', '#00e676', '#f048a8'];
-    return this._section(
-      `panel${i}`, '⚡',
-      `Panneau ${i} — ${this._config[`p${i}_name`] || 'non configuré'}`,
-      `Entité watts + puissance crête installée`,
-      colors[i],
-      html`
-        ${this._form([{ name: `p${i}_name`, label: 'Nom affiché', selector: { text: {} } }])}
-        ${this._form([{ name: `p${i}_w`,    label: 'Entité — Watts actuels (W)', selector: { entity: {} } }])}
-        ${this._form([{ name: `p${i}_max`,  label: 'Puissance max installée (Wc)', selector: { number: { min: 100, max: 5000, step: 10 } } }])}
-        <div class="hint">💡 L'arc du cercle sera plein à ${this._config[`p${i}_max`] || 500} Wc</div>
-      `
-    );
-  }
-
-  _battSection(i) {
-    const colors = ['', '#00e5ff', '#ffc107', '#00e676', '#f048a8'];
-    return this._section(
-      `batt${i}`, '🔋',
-      `Batterie ${i} — ${this._config[`b${i}_n`] || 'non configurée'}`,
-      'SOC, puissance et température',
-      colors[i],
-      html`
-        ${this._form([{ name: `b${i}_n`,   label: 'Nom affiché', selector: { text: {} } }])}
-        ${this._form([{ name: `b${i}_s`,   label: 'Entité — État de charge SOC (%)', selector: { entity: {} } }])}
-        ${this._form([{ name: `b${i}_out`, label: 'Entité — Puissance (W, négatif = charge)', selector: { entity: {} } }])}
-        ${this._form([{ name: `b${i}_t`,   label: 'Entité — Température (°C)', selector: { entity: {} } }])}
-      `
-    );
-  }
-
-  _renderSolar() {
-    return html`
-      ${this._section('apparence', '🖼', 'Apparence', 'Image de fond, opacité, hauteur de la carte', '#888', html`
-        ${this._form([{ name: 'bg_url',      label: "URL de l'image de fond (laisser vide = aucune)", selector: { text: {} } }])}
-        ${this._form([{ name: 'bg_opacity',  label: 'Opacité de l\'image (0.1 = transparent → 1 = opaque)', selector: { number: { min: 0.1, max: 1, step: 0.05 } } }])}
-        ${this._form([{ name: 'card_height', label: 'Hauteur de la carte (px)', selector: { number: { min: 400, max: 1000, step: 10 } } }])}
-      `)}
-
-      ${this._section('reseau', '🔌', 'Réseau électrique', 'Valeur positive = import, négative = export vers le réseau', '#ff5252', html`
-        ${this._form([{ name: 'conso_entity', label: 'Entité Import / Export réseau (W)', selector: { entity: {} } }])}
-        <div class="hint">💡 Valeur positive = vous achetez du réseau · Négative = vous revendez</div>
-      `)}
-
-      ${this._section('production', '☀️', 'Production & Objectif mensuel', 'Ces 2 entités suffisent — le % est calculé automatiquement', '#ffc107', html`
-        ${this._form([{ name: 'total_now',    label: '① Production totale du mois (kWh)  →  sensor.production_solaire_totale_mensuelle', selector: { entity: {} } }])}
-        ${this._form([{ name: 'solar_target', label: '② Objectif mensuel (kWh)  →  sensor.objectif_production_solaire_mensuel', selector: { entity: {} } }])}
-        <div class="hint">
-          ✅ Le pourcentage affiché = ① ÷ ② × 100 · Il peut dépasser 100%<br>
-          🚫 Le champ ci-dessous est inutile si vous avez rempli ① et ②
-        </div>
-        ${this._form([{ name: 'solar_pct_sensor', label: '⚠️ Capteur % externe (laisser VIDE — non recommandé)', selector: { entity: {} } }])}
-      `)}
-
-      <div class="group-title">⚡ Panneaux solaires</div>
-      ${[1, 2, 3, 4].map(i => this._panelSection(i))}
-
-      ${this._section('infos', '📊', 'Informations supplémentaires', '6 cases libres affichées en bas de la page solaire', '#00e5ff', html`
-        <div class="grid-2">
-          ${[4, 5, 6, 7, 8, 9].map(i => html`
-            <div class="info-group">
-              <div class="info-num">#${i - 3}</div>
-              ${this._form([{ name: `d${i}_label`,  label: 'Label affiché',   selector: { text: {} } }])}
-              ${this._form([{ name: `d${i}_entity`, label: 'Entité associée', selector: { entity: {} } }])}
-            </div>
-          `)}
-        </div>
-      `)}
-    `;
-  }
-
-  _renderWeather() {
-    return html`
-      ${this._section('meteo_main', '🌍', 'Sources météo', 'Entité météo principale et phase de lune', '#00e5ff', html`
-        ${this._form([{ name: 'weather_entity', label: 'Entité météo principale (domaine weather)', selector: { entity: { domain: 'weather' } } }])}
-        ${this._form([{ name: 'moon_entity',    label: 'Entité phase de lune', selector: { entity: {} } }])}
-      `)}
-
-      ${this._section('meteo_data', '📡', 'Données météo — 9 cases', 'Remplissez les cases que vous voulez afficher (label + entité + icône mdi:)', '#ffc107', html`
-        <div class="grid-2">
-          ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => html`
-            <div class="info-group">
-              <div class="info-num">#${i}</div>
-              ${this._form([{ name: `w${i}_l`, label: 'Label',         selector: { text: {} } }])}
-              ${this._form([{ name: `w${i}_e`, label: 'Entité',        selector: { entity: {} } }])}
-              ${this._form([{ name: `w${i}_i`, label: 'Icône mdi:...', selector: { text: {} } }])}
-            </div>
-          `)}
-        </div>
-      `)}
-    `;
-  }
-
-  _renderBattery() {
-    return html`
-      <div class="hint top">💡 Configurez uniquement les batteries que vous possédez · Les cases vides sont ignorées</div>
-      ${[1, 2, 3, 4].map(i => this._battSection(i))}
-    `;
-  }
-
-  _renderEco() {
-    return html`
-      ${this._section('eco_main', '💰', 'Économies', 'Capteurs principaux affichés en héros et dans les cartes mises en avant', '#00e676', html`
-        ${this._form([{ name: 'eco_money',    label: 'Entité — Économies totales cumulées (€)', selector: { entity: {} } }])}
-        ${this._form([{ name: 'eco_day_euro', label: 'Entité — Gain du jour (€)',               selector: { entity: {} } }])}
-        ${this._form([{ name: 'main_cons',    label: 'Entité — Consommation maison (W)',         selector: { entity: {} } }])}
-      `)}
-
-      ${this._section('eco_data', '📋', 'Données libres — 6 cases', 'Cases supplémentaires affichées dans la grille économies', '#ffc107', html`
-        <div class="grid-2">
-          ${[1, 2, 3, 4, 5, 6].map(i => html`
-            <div class="info-group">
-              <div class="info-num">#${i}</div>
-              ${this._form([{ name: `e${i}_l`, label: 'Label',  selector: { text: {} } }])}
-              ${this._form([{ name: `e${i}_e`, label: 'Entité', selector: { entity: {} } }])}
-            </div>
-          `)}
-        </div>
-      `)}
-    `;
+  _valueChanged(ev) {
+    if (!this._config || !this.hass) return;
+    const config = { ...this._config, ...ev.detail.value };
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
   }
 
   render() {
     if (!this.hass || !this._config) return html``;
-    const tabs = [
-      { key: 'solar',   icon: '☀️', label: 'Solaire'  },
-      { key: 'weather', icon: '🌤', label: 'Météo'    },
-      { key: 'battery', icon: '🔋', label: 'Batterie' },
-      { key: 'eco',     icon: '💰', label: 'Économie' },
-    ];
+    const schemas = {
+      tab_solar: [
+        { name: "bg_url", label: "Image de fond (URL)", selector: { text: {} } },
+        { name: "bg_opacity", label: "Opacité (0.1 à 1)", selector: { number: { min: 0.1, max: 1, step: 0.1 } } },
+        { name: "conso_entity", label: "Import/Export Réseau (W)", selector: { entity: {} } },
+        { name: "total_now", label: "Production Totale (W)", selector: { entity: {} } },
+        { name: "solar_target", label: "Objectif Jour (kWh)", selector: { entity: {} } },
+        { name: "solar_pct_sensor", label: "Capteur % (Optionnel)", selector: { entity: {} } },
+        { name: "card_height", label: "Hauteur (px)", selector: { number: { min: 500, max: 1000 } } },
+        ...[1, 2, 3, 4].map(i => [
+          { name: `p${i}_name`, label: `Nom Panneau ${i}`, selector: { text: {} } },
+          { name: `p${i}_w`, label: `Watts Panneau ${i}`, selector: { entity: {} } }
+        ]).flat(),
+        ...[4, 5, 6, 7, 8, 9].map(i => [
+          { name: `d${i}_label`, label: `Label Info ${i}`, selector: { text: {} } },
+          { name: `d${i}_entity`, label: `Entité Info ${i}`, selector: { entity: {} } }
+        ]).flat()
+      ],
+      tab_weather: [
+        { name: "weather_entity", label: "Météo Principale", selector: { entity: { domain: "weather" } } },
+        { name: "moon_entity", label: "Phase de Lune", selector: { entity: {} } },
+        ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => [
+           { name: `w${i}_l`, label: `Label ${i}`, selector: { text: {} } },
+           { name: `w${i}_e`, label: `Entité ${i}`, selector: { entity: {} } },
+           { name: `w${i}_i`, label: `Icone (mdi:...) ${i}`, selector: { text: {} } }
+        ]).flat()
+      ],
+      tab_batt: [
+        ...[1, 2, 3, 4].map(i => [
+          { name: `b${i}_n`, label: `Nom Bat ${i}`, selector: { text: {} } },
+          { name: `b${i}_s`, label: `SOC % ${i}`, selector: { entity: {} } },
+          { name: `b${i}_out`, label: `Puissance W ${i}`, selector: { entity: {} } },
+          { name: `b${i}_t`, label: `Température ${i}`, selector: { entity: {} } }
+        ]).flat()
+      ],
+      tab_eco: [
+        { name: "eco_money", label: "Total Économies (€)", selector: { entity: {} } },
+        { name: "eco_day_euro", label: "Gain Jour (€)", selector: { entity: {} } },
+        { name: "main_cons", label: "Conso Maison (W)", selector: { entity: {} } },
+        ...[1, 2, 3, 4, 5, 6].map(i => [
+           { name: `e${i}_l`, label: `Label ${i}`, selector: { text: {} } },
+           { name: `e${i}_e`, label: `Entité ${i}`, selector: { entity: {} } }
+        ]).flat()
+      ]
+    };
+
     return html`
-      <div class="editor-root">
-        <div class="editor-header">
-          <div class="editor-logo">🌞</div>
-          <div>
-            <div class="editor-title">Solar Master Card</div>
-            <div class="editor-subtitle">Configuration de la carte</div>
-          </div>
-        </div>
-        <div class="tab-bar">
-          ${tabs.map(t => html`
-            <button class="tab ${this._tab === t.key ? 'active' : ''}"
-              @click=${() => { this._tab = t.key; this.requestUpdate(); }}>
-              <span class="tab-icon">${t.icon}</span>
-              <span class="tab-label">${t.label}</span>
-            </button>
-          `)}
-        </div>
-        <div class="tab-content">
-          ${this._tab === 'solar'   ? this._renderSolar()   : ''}
-          ${this._tab === 'weather' ? this._renderWeather() : ''}
-          ${this._tab === 'battery' ? this._renderBattery() : ''}
-          ${this._tab === 'eco'     ? this._renderEco()     : ''}
-        </div>
+      <div class="edit-tabs">
+        ${['tab_solar','tab_weather','tab_batt','tab_eco'].map(t => html`
+          <button class="${this._selectedTab === t ? 'active' : ''}" @click=${() => this._selectedTab = t}>
+            ${t.replace('tab_','').toUpperCase()}
+          </button>
+        `)}
       </div>
+      <ha-form .hass=${this.hass} .data=${this._config} .schema=${schemas[this._selectedTab]} @value-changed=${this._valueChanged}></ha-form>
     `;
   }
-
-  static styles = css`
-    .editor-root { font-family: 'Segoe UI', system-ui, sans-serif; }
-    .editor-header { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 12px; background: linear-gradient(135deg, #0d1f0d, #0a1a2e); border-radius: 14px; border: 1px solid rgba(255,193,7,.2); }
-    .editor-logo { font-size: 28px; }
-    .editor-title { font-size: 15px; font-weight: 800; color: #ffc107; letter-spacing: .5px; }
-    .editor-subtitle { font-size: 11px; color: #666; margin-top: 1px; }
-    .tab-bar { display: flex; gap: 6px; margin-bottom: 14px; background: rgba(0,0,0,0.04); padding: 5px; border-radius: 12px; border: 1px solid rgba(0,0,0,0.08); }
-    .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; cursor: pointer; background: transparent; border: none; border-radius: 9px; transition: all .18s; color: #888; }
-    .tab:hover { background: rgba(255,193,7,.08); color: #bbb; }
-    .tab.active { background: linear-gradient(135deg, #ffc107, #ff8f00); color: #000; box-shadow: 0 2px 8px rgba(255,193,7,.35); }
-    .tab-icon { font-size: 16px; }
-    .tab-label { font-size: 9px; font-weight: 700; letter-spacing: .5px; }
-    .section { margin-bottom: 10px; border-radius: 12px; border: 1px solid rgba(0,0,0,0.1); overflow: hidden; border-left: 3px solid var(--sc, #444); }
-    .section-head { display: flex; align-items: center; gap: 10px; padding: 11px 14px; cursor: pointer; background: rgba(0,0,0,0.03); user-select: none; transition: background .15s; }
-    .section-head:hover { background: rgba(0,0,0,0.06); }
-    .section-icon { font-size: 18px; flex-shrink: 0; }
-    .section-info { flex: 1; }
-    .section-title { font-size: 13px; font-weight: 700; color: var(--primary-text-color, #212121); }
-    .section-desc  { font-size: 10px; color: #888; margin-top: 1px; }
-    .section-chevron { font-size: 9px; color: #aaa; }
-    .section-body { padding: 10px 14px 14px; border-top: 1px solid rgba(0,0,0,0.07); }
-    .group-title { font-size: 11px; font-weight: 700; color: #888; letter-spacing: 1px; text-transform: uppercase; padding: 10px 4px 6px; margin-top: 4px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .info-group { background: rgba(0,0,0,0.03); border-radius: 10px; padding: 10px; border: 1px solid rgba(0,0,0,0.07); }
-    .info-num { font-size: 10px; font-weight: 800; color: #ffc107; margin-bottom: 6px; letter-spacing: .5px; }
-    .hint { margin-top: 8px; padding: 8px 10px; background: rgba(255,193,7,.07); border: 1px solid rgba(255,193,7,.2); border-radius: 8px; font-size: 10px; color: #888; line-height: 1.5; }
-    .hint.top { margin-bottom: 10px; margin-top: 0; }
-  `;
+  static styles = css`.edit-tabs { display: flex; gap: 4px; margin-bottom: 15px; } button { flex: 1; padding: 8px; font-size: 10px; cursor: pointer; background: #111; color: #666; border: 1px solid #333; border-radius: 4px; } button.active { background: #ffc107; color: #000; font-weight: bold; }`;
 }
 customElements.define("solar-master-card-editor", SolarMasterCardEditor);
 
-
 /**
  * ==========================================
- * ⚡ SOLAR MASTER CARD — V9 ENHANCED
+ * ⚡ CARTE PRINCIPALE SOLAIRE AVEC SYNOPTIQUE ANIMÉ
  * ==========================================
  */
 class SolarMasterCard extends LitElement {
   static getConfigElement() { return document.createElement("solar-master-card-editor"); }
-  static getStubConfig()    { return { card_height: 550, bg_opacity: 0.25 }; }
   static get properties() { return { hass: {}, config: {}, _tab: { type: String } }; }
-
+  
   constructor() { super(); this._tab = 'SOLAIRE'; }
   setConfig(config) { this.config = config; }
 
@@ -265,189 +101,152 @@ class SolarMasterCard extends LitElement {
     return { val: s.state, unit: s.attributes.unit_of_measurement || '', attr: s.attributes };
   }
 
-  _fmtTime(iso) {
-    if (!iso) return '--:--';
-    try { return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', hour12: false }); }
-    catch { return '--:--'; }
-  }
-
   render() {
     if (!this.config || !this.hass) return html``;
     const c = this.config;
-    const h = c.card_height || 570;
     return html`
-      <ha-card style="height:${h}px;">
+      <ha-card style="height:${c.card_height || 580}px;">
         <div class="main-container">
-          ${c.bg_url ? html`<div class="bg-img" style="background-image:url('${c.bg_url}');opacity:${c.bg_opacity ?? 0.25};"></div>` : ''}
+          ${c.bg_url ? html`<div class="bg-img" style="background-image: url('${c.bg_url}'); opacity: ${c.bg_opacity || 0.3};"></div>` : ''}
           <div class="content-area">
-            ${this._tab === 'SOLAIRE'  ? this._renderSolar()   : ''}
-            ${this._tab === 'METEO'    ? this._renderWeather() : ''}
+            ${this._tab === 'SOLAIRE' ? this._renderSolar() : ''}
+            ${this._tab === 'METEO' ? this._renderWeather() : ''}
             ${this._tab === 'BATTERIE' ? this._renderBattery() : ''}
-            ${this._tab === 'ECONOMIE' ? this._renderEco()     : ''}
+            ${this._tab === 'ECONOMIE' ? this._renderEco() : ''}
           </div>
-          <nav class="bottom-nav">
-            ${[
-              { key: 'SOLAIRE',  icon: 'mdi:solar-power',    label: 'SOLAR' },
-              { key: 'METEO',    icon: 'mdi:weather-cloudy', label: 'MÉTÉO' },
-              { key: 'BATTERIE', icon: 'mdi:battery-high',   label: 'BATT'  },
-              { key: 'ECONOMIE', icon: 'mdi:cash-multiple',  label: 'ÉCO'   }
-            ].map(n => html`
-              <div class="nav-item ${this._tab === n.key ? 'active' : ''}" @click=${() => this._tab = n.key}>
-                <ha-icon icon="${n.icon}"></ha-icon>
-                <span>${n.label}</span>
-              </div>
-            `)}
-          </nav>
+          <div class="bottom-nav">
+            <div class="nav-item ${this._tab === 'SOLAIRE' ? 'active' : ''}" @click=${() => this._tab = 'SOLAIRE'}><ha-icon icon="mdi:solar-power"></ha-icon><span>SOLAR</span></div>
+            <div class="nav-item ${this._tab === 'METEO' ? 'active' : ''}" @click=${() => this._tab = 'METEO'}><ha-icon icon="mdi:weather-cloudy"></ha-icon><span>METEO</span></div>
+            <div class="nav-item ${this._tab === 'BATTERIE' ? 'active' : ''}" @click=${() => this._tab = 'BATTERIE'}><ha-icon icon="mdi:battery-high"></ha-icon><span>BATT</span></div>
+            <div class="nav-item ${this._tab === 'ECONOMIE' ? 'active' : ''}" @click=${() => this._tab = 'ECONOMIE'}><ha-icon icon="mdi:cash-multiple"></ha-icon><span>ECO</span></div>
+          </div>
         </div>
       </ha-card>`;
   }
 
   _renderSolar() {
     const c = this.config;
-    const prod     = this._getVal(c.total_now);
-    const target   = this._getVal(c.solar_target);
-    const consoVal = parseFloat(this._getVal(c.conso_entity).val) || 0;
+    const prodVal = parseFloat(this._getVal(c.total_now).val) || 0;
+    const netVal = parseFloat(this._getVal(c.conso_entity).val) || 0;
+    const homeConso = parseFloat(this._getVal(c.main_cons).val) || (prodVal + netVal);
 
-    const targetKwh = parseFloat(target.val) || 0;
-    const prodKwh   = parseFloat(prod.val)   || 0;
-
-    let progress = 0;
-    if (c.solar_pct_sensor) {
-      progress = parseFloat(this._getVal(c.solar_pct_sensor).val) || 0;
-    } else if (targetKwh > 0) {
-      progress = (prodKwh / targetKwh) * 100;
+    // Calcul des puissances cumulées des batteries configurées
+    let totalBattPower = 0;
+    let avgSoc = 0;
+    let activeBats = 0;
+    for(let i=1; i<=4; i++) {
+      if(c[`b${i}_s`]) {
+        totalBattPower += parseFloat(this._getVal(c[`b${i}_out`]).val) || 0;
+        avgSoc += parseFloat(this._getVal(c[`b${i}_s`]).val) || 0;
+        activeBats++;
+      }
     }
+    avgSoc = activeBats > 0 ? Math.round(avgSoc / activeBats) : 0;
 
-    const progressCapped = Math.min(100, progress);
-    const isImport  = consoVal > 0;
-    const monthName = new Date().toLocaleDateString('fr-FR', { month: 'long' }).toUpperCase();
-    const filledSegs = Math.floor(progressCapped / 5);
+    // Dynamisation des vitesses d'animation (plus il y a de Watts, plus ça va vite)
+    const durSolar = prodVal > 50 ? `${Math.max(0.5, 4 - (prodVal / 1000))}s` : '0s';
+    const durHome = homeConso > 50 ? `${Math.max(0.5, 4 - (homeConso / 1000))}s` : '0s';
+    const durGrid = Math.abs(netVal) > 50 ? `${Math.max(0.5, 4 - (Math.abs(netVal) / 1000))}s` : '0s';
+    const durBatt = Math.abs(totalBattPower) > 50 ? `${Math.max(0.5, 4 - (Math.abs(totalBattPower) / 1000))}s` : '0s';
 
     return html`
-      <div class="page page-solar">
-        <div class="top-row">
-          <div class="net-box ${isImport ? 'import' : 'export'}">
-            <ha-icon icon="${isImport ? 'mdi:transmission-tower' : 'mdi:transmission-tower-export'}"></ha-icon>
-            <span>${Math.abs(consoVal).toFixed(0)} <em>W</em></span>
-            <small>${isImport ? 'IMPORT' : 'EXPORT'}</small>
-          </div>
-          <div class="center-prod">
-            <div class="month-label">${monthName}</div>
-            <div class="big-w">${prodKwh.toFixed(1)}<em class="unit-w"> kWh</em></div>
-            <div class="target-info">OBJECTIF <b class="unit-kwh">${targetKwh} kWh</b></div>
-          </div>
-          <div class="net-box transparent">
-            <ha-icon icon="mdi:sun-compass" style="color:#ffc107;"></ha-icon>
-            <span style="font-size:10px;color:#999;">PROD</span>
-          </div>
+      <div class="page-solar">
+        
+        <div class="synoptic-container">
+          <svg viewBox="0 0 300 180" class="synoptic-svg">
+            
+            <path d="M 150,25 L 150,90" class="flow-path" /> <path d="M 35,90 L 265,90" class="flow-path" />  <path d="M 150,90 L 150,155" class="flow-path" /> <g transform="translate(115, 5)">
+              <rect width="70" height="30" rx="6" class="node-box solar-node"/>
+              <text x="35" y="14" class="node-title">BEEM</text>
+              <text x="35" y="26" class="node-value">${prodVal.toFixed(0)}W</text>
+            </g>
+            ${prodVal > 50 ? html`
+              <circle r="3.5" fill="#ffc107" style="filter: drop-shadow(0 0 3px #ffc107);">
+                <animateMotion dur="${durSolar}" repeatCount="indefinite" path="M 150,25 L 150,90" />
+              </circle>` : ''}
+
+            <g transform="translate(5, 75)">
+              <rect width="65" height="32" rx="6" class="node-box ${netVal >= 0 ? 'grid-import' : 'grid-export'}"/>
+              <text x="32" y="13" class="node-title">RÉSEAU</text>
+              <text x="32" y="26" class="node-value">${Math.abs(netVal).toFixed(0)}W</text>
+            </g>
+            ${Math.abs(netVal) > 50 ? html`
+              <circle r="3.5" fill="${netVal >= 0 ? '#ff4444' : '#00ff00'}" style="filter: drop-shadow(0 0 3px ${netVal >= 0 ? '#ff4444' : '#00ff00'});">
+                <animateMotion dur="${durGrid}" repeatCount="indefinite" path="${netVal >= 0 ? 'M 35,90 L 150,90' : 'M 150,90 L 35,90'}" />
+              </circle>` : ''}
+
+            <g transform="translate(230, 75)">
+              <rect width="65" height="32" rx="6" class="node-box home-node"/>
+              <text x="32" y="13" class="node-title">MAISON</text>
+              <text x="32" y="26" class="node-value">${homeConso.toFixed(0)}W</text>
+            </g>
+            ${homeConso > 50 ? html`
+              <circle r="3.5" fill="#ffffff" style="filter: drop-shadow(0 0 3px #fff);">
+                <animateMotion dur="${durHome}" repeatCount="indefinite" path="M 150,90 L 265,90" />
+              </circle>` : ''}
+
+            <g transform="translate(110, 145)">
+              <rect width="80" height="32" rx="6" class="node-box batt-node"/>
+              <text x="40" y="13" class="node-title">3 BATT.</text>
+              <text x="40" y="27" class="node-value">${avgSoc}% | ${totalBattPower.toFixed(0)}W</text>
+            </g>
+            ${Math.abs(totalBattPower) > 50 ? html`
+              <circle r="3.5" fill="${totalBattPower >= 0 ? '#00f9f9' : '#ff9800'}" style="filter: drop-shadow(0 0 3px ${totalBattPower >= 0 ? '#00f9f9' : '#ff9800'});">
+                <animateMotion dur="${durBatt}" repeatCount="indefinite" path="${totalBattPower >= 0 ? 'M 150,90 L 150,155' : 'M 150,155 L 150,90'}" />
+              </circle>` : ''}
+
+            <circle cx="150" cy="90" r="4" fill="#555" />
+          </svg>
         </div>
 
-        <div class="progress-row">
-          <div class="progress-bar">
-            ${Array(20).fill(0).map((_, i) => html`
-              <div class="seg ${i < filledSegs ? 'on' : i === filledSegs && (progressCapped % 5 > 0) ? 'half' : ''}"></div>
-            `)}
-          </div>
-          <span class="progress-pct ${progress > 100 ? 'over' : ''}">${Math.round(progress)}<em>%</em></span>
-        </div>
-
-        <div class="neon-grid">
-          ${[1, 2, 3, 4].map(i => {
-            if (!c[`p${i}_w`]) return '';
-            const w    = parseFloat(this._getVal(c[`p${i}_w`]).val) || 0;
-            const maxW = parseFloat(c[`p${i}_max`]) || 500;
-            const pct  = Math.min(100, (w / maxW) * 100);
-            const circ = 2 * Math.PI * 26;
-            return html`
-              <div class="neon-item">
-                <div class="neon-ring">
-                  <svg class="ring-svg" viewBox="0 0 60 60">
-                    <circle cx="30" cy="30" r="26" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="4"/>
-                    <circle cx="30" cy="30" r="26" fill="none" stroke-width="4"
-                      class="ring-arc arc-${i}"
-                      stroke-dasharray="${circ * pct / 100} ${circ}"
-                      stroke-dashoffset="${circ * 0.25}"
-                      stroke-linecap="round"/>
-                  </svg>
-                  <div class="ring-inner">
-                    <span class="nv">${Math.round(w)}</span>
-                    <span class="nu arc-color-${i}">W</span>
-                  </div>
-                </div>
-                <div class="nlabel">${c[`p${i}_name`] || 'P' + i}</div>
-              </div>`;
-          })}
-        </div>
-
-        <div class="info-grid">
-          ${[4, 5, 6, 7, 8, 9].map(i => {
-            if (!c[`d${i}_entity`]) return '';
+        <div class="info-grid" style="margin-top: 10px;">
+          ${[4,5,6,7,8,9].map(i => {
             const d = this._getVal(c[`d${i}_entity`]);
-            return html`
-              <div class="info-card">
-                <span class="ic-label">${c[`d${i}_label`] || '—'}</span>
-                <b class="ic-val">${d.val}<em class="ic-unit">${d.unit}</em></b>
-              </div>`;
+            if(!c[`d${i}_entity`]) return '';
+            return html`<div class="info-card"><span>${c[`d${i}_label`]}</span><b>${d.val}${d.unit}</b></div>`;
           })}
         </div>
       </div>`;
   }
 
   _renderWeather() {
-    const c   = this.config;
+    const c = this.config;
     const sun = this.hass.states['sun.sun'];
-    if (!sun) return html`<div class="err">☀️ Entité <code>sun.sun</code> introuvable.</div>`;
-
-    const elevation      = sun.attributes.elevation ?? 0;
-    const azimuth        = sun.attributes.azimuth   ?? 180;
-    const isAboveHorizon = elevation > 0;
-    const sx = Math.round(10 + ((azimuth % 360) / 360) * 180);
-    const sy = Math.round(Math.max(4, 34 - Math.max(0, elevation) * 0.32));
-
+    if (!sun) return html`<div style="padding:20px;">Soleil non trouvé</div>`;
+    const elevation = sun.attributes.elevation ?? 0;
+    const azimuth = sun.attributes.azimuth ?? 0;
+    const sunX = 40 + ((azimuth / 360) * 120); 
+    const sunY = 40 - (Math.max(0, elevation) * 0.25); 
     const moonState = this.hass.states[c.moon_entity]?.state;
-    const moonMap = {
-      new_moon: '🌑 Nouvelle lune',        waxing_crescent: '🌒 Croissant croissant',
-      first_quarter: '🌓 Premier quartier', waxing_gibbous: '🌔 Gibbeuse croissante',
-      full_moon: '🌕 Pleine lune',          waning_gibbous: '🌖 Gibbeuse décroissante',
-      last_quarter: '🌗 Dernier quartier',  waning_crescent: '🌘 Dernier croissant'
-    };
-
+    const moonTranslations = { 'new_moon': 'Nouvelle lune', 'waxing_crescent': 'Premier croissant', 'first_quarter': 'Premier quartier', 'waxing_gibbous': 'Gibbeuse croissante', 'full_moon': 'Pleine lune', 'waning_gibbous': 'Gibbeuse décroissante', 'last_quarter': 'Dernier quartier', 'waning_crescent': 'Dernier croissant' };
     return html`
-      <div class="page page-weather">
-        <div class="sun-arc-box">
-          <svg viewBox="0 0 200 30" xmlns="http://www.w3.org/2000/svg" style="width:100%;display:block;overflow:visible;">
-            <line x1="8" y1="26" x2="192" y2="26" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
-            <path d="M 10,26 A 90,20 0 0 1 190,26" fill="none"
-              stroke="${isAboveHorizon ? 'rgba(255,193,7,0.18)' : 'rgba(255,255,255,0.05)'}"
-              stroke-width="1.5" stroke-dasharray="5,3"/>
-            <circle cx="${sx}" cy="${Math.max(3, sy - 8)}" r="5"
-              fill="${isAboveHorizon ? '#ffc107' : '#334'}"
-              style="filter:${isAboveHorizon ? 'drop-shadow(0 0 5px #ffc107)' : 'none'}"/>
-            ${isAboveHorizon ? html`<circle cx="${sx}" cy="${Math.max(3, sy - 8)}" r="10" fill="rgba(255,193,7,0.12)"/>` : ''}
+      <div class="page-weather" style="display: flex; flex-direction: column; gap: 10px;">
+        <div style="background: rgba(255,255,255,0.03); border-radius: 12px; padding: 10px; border: 1px solid rgba(255,255,255,0.1); height: 75px; position: relative;">
+          <svg viewBox="0 0 200 50" style="width: 100%; height: 50px; overflow: visible;">
+            <line x1="20" y1="45" x2="180" y2="45" stroke="rgba(255,255,255,0.2)" stroke-width="1" />
+            <path d="M 30,45 A 80,20 0 0 1 170,45" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="2" stroke-dasharray="4,4" />
+            <circle cx="${sunX}" cy="${sunY}" r="5" fill="#ffc107" style="filter: drop-shadow(0 0 5px #ffc107);" />
           </svg>
-          <div class="sun-times">
-            <span>🌅 ${this._fmtTime(sun.attributes.next_rising)}</span>
-            <span class="sun-elev">${elevation.toFixed(1)}°</span>
-            <span>🌇 ${this._fmtTime(sun.attributes.next_setting)}</span>
+          <div style="display: flex; justify-content: space-between; font-size: 11px; color: #eee; margin-top: -12px; padding: 0 15px; font-weight: bold;">
+              <span>${sun.attributes.next_rising?.split('T')[1].substring(0, 5)}</span>
+              <span style="color:#ffc107;">${elevation.toFixed(1)}°</span>
+              <span>${sun.attributes.next_setting?.split('T')[1].substring(0, 5)}</span>
           </div>
         </div>
-
-        <div class="moon-row">
-          <span class="moon-icon">🌙</span>
-          <span class="moon-text">${moonMap[moonState] || moonState || 'Phase inconnue'}</span>
+        <div style="background: rgba(255,255,255,0.03); padding: 8px; border-radius: 8px; display: flex; align-items: center; gap: 10px; border: 1px solid rgba(255,255,255,0.05);">
+           <ha-icon icon="mdi:moon-waning-crescent" style="color: #00f9f9; --mdc-icon-size: 20px;"></ha-icon>
+           <span style="font-size: 13px; color: white;">${moonTranslations[moonState] || moonState || 'N/A'}</span>
         </div>
-
-        <div class="w-grid">
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;">
           ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => {
-            const eId = c[`w${i}_e`];
-            if (!eId || !this.hass.states[eId]) return '';
-            const s = this.hass.states[eId];
-            return html`
-              <div class="w-card">
-                <ha-icon icon="${c[`w${i}_i`] || 'mdi:information-outline'}" class="w-icon"></ha-icon>
-                <span class="w-label">${c[`w${i}_l`] || ''}</span>
-                <span class="w-val">${s.state}<em class="w-unit">${s.attributes.unit_of_measurement || ''}</em></span>
-              </div>`;
+            const e = c[`w${i}_e`];
+            if(!e || !this.hass.states[e]) return '';
+            const s = this.hass.states[e];
+            return html`<div style="background: rgba(255,255,255,0.05); border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; align-items: center; justify-content: center; height: 55px;">
+              <ha-icon icon="${c[`w${i}_i`] || 'mdi:circle-small'}" style="color: #00f9f9; --mdc-icon-size: 18px;"></ha-icon>
+              <span style="font-size: 8px; color: #888;">${c[`w${i}_l`]}</span>
+              <span style="font-size: 16px; font-weight: 900; color: white;">${s.state}</span>
+            </div>`;
           })}
         </div>
       </div>`;
@@ -456,192 +255,86 @@ class SolarMasterCard extends LitElement {
   _renderBattery() {
     const c = this.config;
     return html`
-      <div class="page page-batt">
+      <div class="page-batt">
         <div class="rack-list">
-          ${[1, 2, 3, 4].map(i => {
-            if (!c[`b${i}_s`]) return '';
-            const soc   = parseFloat(this._getVal(c[`b${i}_s`]).val)   || 0;
-            const power = parseFloat(this._getVal(c[`b${i}_out`]).val) || 0;
-            const temp  = this._getVal(c[`b${i}_t`]).val;
-            const color = soc < 20 ? 'var(--clr-red)' : soc < 50 ? 'var(--clr-amber)' : 'var(--clr-cyan)';
-            const isCharging = power < 0;
-            const segments   = 18;
-            return html`
-              <div class="rack-unit">
-                <div class="rack-head">
-                  <span class="rack-name">${c[`b${i}_n`] || 'BAT ' + i}</span>
-                  <div class="rack-badges">
-                    ${temp !== '0' ? html`<span class="badge"><ha-icon icon="mdi:thermometer"></ha-icon>${temp}°C</span>` : ''}
-                    <span class="badge ${isCharging ? 'charge' : 'discharge'}">
-                      <ha-icon icon="${isCharging ? 'mdi:flash' : 'mdi:flash-outline'}"></ha-icon>
-                      ${Math.abs(power)} W
-                    </span>
-                  </div>
-                </div>
-                <div class="seg-bar">
-                  ${Array(segments).fill(0).map((_, idx) => html`
-                    <div class="seg-slot ${idx < Math.round(soc / (100 / segments)) ? 'on' : ''}" style="--clr:${color}"></div>
-                  `)}
-                </div>
-                <div class="soc-row">
-                  <div class="soc-pct" style="color:${color}">${soc.toFixed(1)}<small>%</small></div>
-                  <div class="soc-bar-wrap">
-                    <div class="soc-bar-fill" style="width:${soc}%;background:${color};box-shadow:0 0 8px ${color};"></div>
-                  </div>
-                </div>
-              </div>`;
-          })}
+        ${[1,2,3,4].map(i => {
+          if(!c[`b${i}_s`]) return '';
+          const soc = parseFloat(this._getVal(c[`b${i}_s`]).val) || 0;
+          const power = parseFloat(this._getVal(c[`b${i}_out`]).val) || 0;
+          const temp = this._getVal(c[`b${i}_t`]).val;
+          let color = soc < 20 ? "#ff4444" : (soc < 50 ? "#ffc107" : "#00f9f9");
+          return html`
+            <div class="rack-unit">
+              <div class="rack-meta"><span>${c[`b${i}_n`] || 'BAT '+i}</span><span>${temp}°C</span></div>
+              <div class="segment-bar">${Array(15).fill().map((_, idx) => html`<div class="trait ${idx < (soc / 6.6) ? 'on' : ''}" style="--clr: ${color}"></div>`)}</div>
+              <div class="rack-values"><div class="v-main">${soc}%</div><div class="v-details"><span style="color: ${power >= 0 ? '#00ff00' : '#ff4444'}">${Math.abs(power)}W</span></div></div>
+            </div>`;
+        })}
         </div>
       </div>`;
   }
 
   _renderEco() {
-    const c       = this.config;
-    const savings = this._getVal(c.eco_money);
-    const dayEuro = this._getVal(c.eco_day_euro);
-    const conso   = this._getVal(c.main_cons);
+    const c = this.config;
     return html`
-      <div class="page page-eco">
-        <div class="eco-hero">
-          <div class="eco-label">ÉCONOMIES TOTALES</div>
-          <div class="eco-amount">${parseFloat(savings.val).toFixed(2)}<span>€</span></div>
-          <div class="eco-shine"></div>
-        </div>
+      <div class="page-eco">
+        <div class="eco-hero"><div class="val">${this._getVal(c.eco_money).val}€</div><div class="sub">ÉCONOMIES TOTALES</div></div>
         <div class="eco-grid">
-          <div class="e-card highlight">
-            <ha-icon icon="mdi:calendar-today" class="e-icon"></ha-icon>
-            <span>GAIN JOUR</span>
-            <b>${parseFloat(dayEuro.val).toFixed(2)} €</b>
-          </div>
-          <div class="e-card highlight">
-            <ha-icon icon="mdi:home-lightning-bolt" class="e-icon"></ha-icon>
-            <span>CONSO MAISON</span>
-            <b>${parseFloat(conso.val).toFixed(0)} W</b>
-          </div>
-          ${[1, 2, 3, 4, 5, 6].map(i => {
-            if (!c[`e${i}_e`]) return '';
+          <div class="e-card"><span>GAIN JOUR</span><b>${this._getVal(c.eco_day_euro).val} €</b></div>
+          <div class="e-card"><span>CONSO MAISON</span><b>${this._getVal(c.main_cons).val} W</b></div>
+          ${[1,2,3,4,5,6].map(i => {
             const e = this._getVal(c[`e${i}_e`]);
-            return html`
-              <div class="e-card">
-                <span>${c[`e${i}_l`] || '—'}</span>
-                <b>${e.val}<small>${e.unit}</small></b>
-              </div>`;
+            if(!c[`e${i}_e`]) return '';
+            return html`<div class="e-card"><span>${c[`e${i}_l`]}</span><b>${e.val}${e.unit}</b></div>`;
           })}
         </div>
       </div>`;
   }
 
   static styles = css`
-    :host {
-      --clr-bg:     #050a0e; --clr-panel:  rgba(255,255,255,0.04);
-      --clr-border: rgba(255,255,255,0.08); --clr-amber: #ffc107;
-      --clr-cyan:   #00e5ff; --clr-green:  #00e676; --clr-red: #ff5252;
-      --clr-pink:   #f048a8; --clr-text:   #e0e0e0; --clr-muted: #555;
-      --nav-h: 62px;
-    }
-    ha-card { background: var(--clr-bg); color: var(--clr-text); border-radius: 22px; overflow: hidden; border: 1px solid var(--clr-border); box-shadow: 0 8px 40px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.06); font-family: 'Segoe UI', system-ui, sans-serif; }
+    ha-card { background: #000; color: #fff; border-radius: 20px; overflow: hidden; border: 1px solid #222; }
     .main-container { height: 100%; display: flex; flex-direction: column; position: relative; }
-    .bg-img { position: absolute; inset: 0; background-size: cover; background-position: center; z-index: 0; mask-image: linear-gradient(to bottom, rgba(0,0,0,0.6) 60%, transparent 100%); }
-    .content-area { flex: 1; padding: 14px 14px 6px; z-index: 1; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
-    .content-area::-webkit-scrollbar { display: none; }
-    .bottom-nav { display: flex; height: var(--nav-h); background: rgba(0,0,0,0.85); border-top: 1px solid var(--clr-border); backdrop-filter: blur(12px); z-index: 2; }
-    .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; color: var(--clr-muted); transition: color .2s, transform .15s; border-top: 2px solid transparent; }
-    .nav-item:hover { color: #888; transform: translateY(-1px); }
-    .nav-item.active { color: var(--clr-amber); border-top-color: var(--clr-amber); }
-    .nav-item ha-icon { --mdc-icon-size: 22px; }
-    .nav-item span { font-size: 8px; font-weight: 700; letter-spacing: .8px; }
-    .page { display: flex; flex-direction: column; gap: 10px; height: 100%; }
-    .top-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .net-box { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px 8px; border-radius: 14px; min-width: 62px; gap: 3px; border: 1px solid var(--clr-border); background: var(--clr-panel); font-weight: 700; font-size: 14px; }
-    .net-box ha-icon { --mdc-icon-size: 20px; }
-    .net-box small { font-size: 8px; font-weight: 600; letter-spacing: .6px; opacity: .7; }
-    .net-box.transparent { background: transparent; border-color: transparent; }
-    .import { color: var(--clr-red);   background: rgba(255,82,82,.08)!important;  border-color: rgba(255,82,82,.2)!important; }
-    .export { color: var(--clr-green); background: rgba(0,230,118,.08)!important; border-color: rgba(0,230,118,.2)!important; }
-    .center-prod { flex: 1; text-align: center; }
-    .month-label { font-size: 9px; letter-spacing: 2px; color: var(--clr-muted); font-weight: 600; margin-bottom: 2px; }
-    .big-w { font-size: 38px; font-weight: 900; color: var(--clr-amber); line-height: 1; text-shadow: 0 0 20px rgba(255,193,7,.5); }
-    .big-w .unit-w { font-size: 16px; font-weight: 400; color: var(--clr-amber); opacity: .7; }
-    .target-info { font-size: 11px; color: #999; margin-top: 3px; }
-    .unit-kwh { color: var(--clr-cyan); font-style: normal; }
-    .progress-row { display: flex; align-items: center; gap: 8px; }
-    .progress-bar { flex: 1; display: flex; gap: 3px; height: 6px; }
-    .progress-pct { font-size: 14px; font-weight: 900; color: var(--clr-amber); white-space: nowrap; min-width: 42px; text-align: right; }
-    .progress-pct em { font-size: 10px; font-style: normal; color: #888; }
-    .progress-pct.over { color: var(--clr-green); text-shadow: 0 0 8px var(--clr-green); }
-    .seg { flex: 1; border-radius: 3px; background: rgba(255,255,255,0.07); transition: background .3s; }
-    .seg.on { background: var(--clr-amber); box-shadow: 0 0 6px var(--clr-amber); }
-    .seg.half { background: linear-gradient(90deg, var(--clr-amber) 50%, rgba(255,255,255,0.07) 50%); }
-    .neon-grid { display: flex; justify-content: space-around; align-items: center; gap: 6px; }
-    .neon-item { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-    .neon-ring { position: relative; width: 90px; height: 90px; }
-    .ring-svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-    .arc-1 { stroke: var(--clr-amber); filter: drop-shadow(0 0 4px var(--clr-amber)); }
-    .arc-2 { stroke: var(--clr-cyan);  filter: drop-shadow(0 0 4px var(--clr-cyan)); }
-    .arc-3 { stroke: var(--clr-green); filter: drop-shadow(0 0 4px var(--clr-green)); }
-    .arc-4 { stroke: var(--clr-pink);  filter: drop-shadow(0 0 4px var(--clr-pink)); }
-    .ring-inner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-    .nv { font-size: 20px; font-weight: 900; line-height: 1; }
-    .nu { font-size: 10px; font-weight: 700; }
-    .arc-color-1 { color: var(--clr-amber); } .arc-color-2 { color: var(--clr-cyan); }
-    .arc-color-3 { color: var(--clr-green); } .arc-color-4 { color: var(--clr-pink); }
-    .nlabel { font-size: 10px; color: #aaa; font-weight: 600; letter-spacing: .5px; }
-    .info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
-    .info-card { background: var(--clr-panel); border: 1px solid var(--clr-border); border-radius: 10px; padding: 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
-    .ic-label { font-size: 8px; color: #aaa; font-weight: 600; letter-spacing: .4px; text-align: center; }
-    .ic-val { font-size: 15px; font-weight: 800; color: var(--clr-text); text-align: center; font-style: normal; }
-    .ic-unit { font-size: 9px; font-weight: 400; color: var(--clr-cyan); font-style: normal; }
-    .page-weather { height: 100%; }
-    .sun-arc-box { background: var(--clr-panel); border: 1px solid var(--clr-border); border-radius: 14px; padding: 6px 12px 5px; flex-shrink: 0; }
-    .sun-times { display: flex; justify-content: space-between; font-size: 11px; color: #bbb; font-weight: 600; margin-top: 3px; }
-    .sun-elev { color: var(--clr-amber); font-weight: 800; }
-    .moon-row { display: flex; align-items: center; gap: 10px; background: var(--clr-panel); border: 1px solid var(--clr-border); border-radius: 10px; padding: 6px 14px; flex-shrink: 0; }
-    .moon-icon { font-size: 15px; } .moon-text { font-size: 12px; color: #ddd; }
-    .w-grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 5px; flex: 1; min-height: 0; }
-    .w-card { background: var(--clr-panel); border: 1px solid var(--clr-border); border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-    .w-icon { color: var(--clr-cyan); --mdc-icon-size: 15px; }
-    .w-label { font-size: 8px; color: #aaa; font-weight: 600; letter-spacing: .4px; text-align: center; line-height: 1.1; }
-    .w-val { font-size: 15px; font-weight: 900; color: white; }
-    .w-unit { font-size: 9px; font-weight: 400; color: var(--clr-cyan); font-style: normal; }
-    .rack-list { display: flex; flex-direction: column; gap: 10px; }
-    .rack-unit { background: var(--clr-panel); border: 1px solid var(--clr-border); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
-    .rack-head { display: flex; justify-content: space-between; align-items: center; }
-    .rack-name { font-size: 12px; font-weight: 700; color: var(--clr-text); letter-spacing: .5px; }
-    .rack-badges { display: flex; gap: 6px; align-items: center; }
-    .badge { display: flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 20px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #bbb; }
-    .badge ha-icon { --mdc-icon-size: 12px; }
-    .badge.charge   { color: var(--clr-green); border-color: rgba(0,230,118,.25); }
-    .badge.discharge { color: var(--clr-red);  border-color: rgba(255,82,82,.25); }
-    .seg-bar { display: flex; gap: 3px; height: 8px; }
-    .seg-slot { flex: 1; border-radius: 3px; background: rgba(255,255,255,0.07); transition: background .3s, box-shadow .3s; }
-    .seg-slot.on { background: var(--clr); box-shadow: 0 0 5px var(--clr); }
-    .soc-row { display: flex; align-items: center; gap: 10px; }
-    .soc-pct { font-size: 24px; font-weight: 900; line-height: 1; min-width: 60px; }
-    .soc-pct small { font-size: 12px; font-weight: 400; }
-    .soc-bar-wrap { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.07); overflow: hidden; }
-    .soc-bar-fill { height: 100%; border-radius: 3px; transition: width .5s ease; }
-    .eco-hero { position: relative; overflow: hidden; text-align: center; padding: 22px 16px; border-radius: 16px; background: linear-gradient(135deg, rgba(0,230,118,.08), rgba(0,229,255,.05)); border: 1px solid rgba(0,230,118,.2); }
-    .eco-label { font-size: 9px; letter-spacing: 2.5px; color: var(--clr-green); font-weight: 700; margin-bottom: 4px; }
-    .eco-amount { font-size: 46px; font-weight: 900; color: #fff; text-shadow: 0 0 30px rgba(0,230,118,.4); line-height: 1; }
-    .eco-amount span { font-size: 24px; color: var(--clr-green); }
-    .eco-shine { position: absolute; top: -20px; right: -20px; width: 100px; height: 100px; background: radial-gradient(circle, rgba(0,230,118,.15), transparent 70%); pointer-events: none; }
-    .eco-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    .e-card { background: var(--clr-panel); border: 1px solid var(--clr-border); border-radius: 12px; padding: 12px 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
-    .e-card.highlight { border-color: rgba(0,230,118,.2); background: rgba(0,230,118,.04); }
-    .e-icon { color: var(--clr-green); --mdc-icon-size: 20px; margin-bottom: 2px; }
-    .e-card span { font-size: 8px; color: #aaa; font-weight: 600; letter-spacing: .5px; }
-    .e-card b { font-size: 18px; font-weight: 900; color: white; }
-    .e-card b small { font-size: 10px; font-weight: 400; color: #777; }
-    .err { padding: 20px; color: var(--clr-red); background: rgba(255,82,82,.08); border-radius: 12px; font-size: 13px; border: 1px solid rgba(255,82,82,.2); }
+    .bg-img { position: absolute; top:0; left:0; width:100%; height:100%; background-size: cover; z-index: 0; }
+    .content-area { flex: 1; padding: 15px; z-index: 1; overflow-y: auto; }
+    
+    /* Navigation boutons en bas */
+    .bottom-nav { display: flex; background: rgba(0,0,0,0.9); border-top: 1px solid #222; padding: 10px 0; z-index: 2; }
+    .nav-item { flex: 1; text-align: center; color: #555; cursor: pointer; }
+    .nav-item.active { color: #ffc107; }
+    .nav-item ha-icon { --mdc-icon-size: 24px; }
+    .nav-item span { display: block; font-size: 9px; font-weight: bold; }
+
+    /* 🌀 Styles du Synoptique */
+    .synoptic-container { background: rgba(255,255,255,0.02); border-radius: 12px; padding: 10px; border: 1px solid #111; display: flex; justify-content: center; }
+    .synoptic-svg { width: 100%; max-height: 250px; overflow: visible; }
+    .flow-path { fill: none; stroke: rgba(255,255,255,0.08); stroke-width: 2.5; stroke-dasharray: 4,4; }
+    
+    /* Noeuds graphiques */
+    .node-box { fill: #111; stroke: #333; stroke-width: 1.5; }
+    .solar-node { stroke: #ffc107; fill: rgba(255, 193, 7, 0.05); }
+    .home-node { stroke: #ffffff; fill: rgba(255, 255, 255, 0.05); }
+    .grid-import { stroke: #ff4444; fill: rgba(255, 68, 68, 0.05); }
+    .grid-export { stroke: #00ff00; fill: rgba(0, 255, 0, 0.05); }
+    .batt-node { stroke: #00f9f9; fill: rgba(0, 249, 249, 0.05); }
+    
+    .node-title { font-size: 8px; fill: #888; text-anchor: middle; font-weight: bold; letter-spacing: 0.5px; }
+    .node-value { font-size: 11px; fill: #fff; text-anchor: middle; font-weight: 900; }
+
+    /* Reste des éléments existants */
+    .info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .info-card { background: rgba(255,255,255,0.05); padding: 8px; border-radius: 8px; text-align: center; border: 1px solid #222; }
+    .info-card span { font-size: 8px; color: #888; display: block; }
+    .rack-list { display: flex; flex-direction: column; gap: 12px; }
+    .rack-unit { background: rgba(255,255,255,0.03); padding: 12px; border-radius: 10px; border: 1px solid #222; }
+    .rack-meta { display: flex; justify-content: space-between; font-size: 11px; color: #888; margin-bottom: 8px; }
+    .segment-bar { display: flex; gap: 4px; height: 10px; margin-bottom: 8px; }
+    .trait { flex: 1; background: #1a1a1a; }
+    .trait.on { background: var(--clr); box-shadow: 0 0 5px var(--clr); }
+    .rack-values { display: flex; justify-content: space-between; align-items: center; }
+    .v-main { font-size: 22px; font-weight: 900; }
+    .eco-hero { text-align: center; padding: 20px; background: rgba(0,255,0,0.05); border-radius: 15px; margin-bottom: 15px; }
+    .eco-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .e-card { background: rgba(255,255,255,0.05); padding: 10px; border-radius: 8px; text-align: center; border: 1px solid #222; }
   `;
 }
 customElements.define("solar-master-card", SolarMasterCard);
-
-window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "solar-master-card",
-  name: "Solar Master Card",
-  description: "Tableau de bord solaire : production, météo, batterie, économies",
-  preview: false,
-  documentationURL: "https://github.com/"
-});
