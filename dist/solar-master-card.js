@@ -85,36 +85,43 @@ customElements.define("solar-master-card-editor", SolarMasterCardEditor);
 
 /**
  * ==========================================
- * ⚡ CARTE PRINCIPALE SOLAIRE AVEC MOTEUR FLUX JAVASCRIPT
+ * ⚡ CARTE PRINCIPALE SOLAIRE AVEC MOTEUR HAUTE FLUIDITÉ (WEB ANIMATIONS API)
  * ==========================================
  */
 class SolarMasterCard extends LitElement {
   static getConfigElement() { return document.createElement("solar-master-card-editor"); }
-  static get properties() { return { hass: {}, config: {}, _tab: { type: String }, _offset: { type: Number } }; }
+  static get properties() { return { hass: {}, config: {}, _tab: { type: String } }; }
   
   constructor() {
     super();
     this._tab = 'SOLAIRE';
-    this._offset = 0;
-    this._animInterval = null;
   }
 
-  // Lancement du moteur d'animation interne dès que la carte s'affiche
-  connectedCallback() {
-    super.connectedCallback();
-    if (!this._animInterval) {
-      this._animInterval = setInterval(() => {
-        this._offset = (this._offset + 1) % 12; // Fait avancer le décalage de l'offset
-      }, 60); // Vitesse de rafraîchissement fluide (60ms)
-    }
+  // Déclenchement automatique des animations natives après chaque rendu graphique de la carte
+  updated() {
+    super.updated();
+    this._applyNativeAnimations();
   }
 
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    if (this._animInterval) {
-      clearInterval(this._animInterval);
-      this._animInterval = null;
-    }
+  _applyNativeAnimations() {
+    const lines = this.shadowRoot.querySelectorAll('.flux-line');
+    lines.forEach(line => {
+      // Si la ligne doit être visible et n'a pas encore d'animation native active
+      if (line.getAttribute('data-active') === 'true' && !line.hasAttribute('data-animating')) {
+        line.setAttribute('data-animating', 'true');
+        const direction = line.getAttribute('data-dir') === 'reverse' ? [0, 12] : [12, 0];
+        
+        // Utilisation de l'API Web Animations du navigateur (60 FPS garanti, géré par le GPU)
+        line.animate([
+          { strokeDashoffset: direction[0] },
+          { strokeDashoffset: direction[1] }
+        ], {
+          duration: 800, // Vitesse de glissement (plus bas = plus rapide)
+          iterations: Infinity,
+          easing: 'linear'
+        });
+      }
+    });
   }
 
   setConfig(config) { this.config = config; }
@@ -171,10 +178,6 @@ class SolarMasterCard extends LitElement {
     }
     avgSoc = activeBats > 0 ? Math.round(avgSoc / activeBats) : 0;
 
-    // Calculs des offsets de lignes gérés par le moteur JS
-    const normalOffset = -this._offset;
-    const reverseOffset = this._offset;
-
     return html`
       <div class="page-solar">
         
@@ -182,32 +185,33 @@ class SolarMasterCard extends LitElement {
           <svg viewBox="0 0 300 210" class="synoptic-svg">
             
             <path d="M 50,35 L 50,55 L 150,55" fill="none" class="base-line" />
-            <path d="M 50,35 L 50,55 L 150,55" fill="none" class="flux-line solar" 
-              style="stroke-dashoffset: ${normalOffset}; opacity: ${p1Val > 5 ? 1 : 0};" />
-
             <path d="M 150,35 L 150,55" fill="none" class="base-line" />
-            <path d="M 150,35 L 150,55" fill="none" class="flux-line solar" 
-              style="stroke-dashoffset: ${normalOffset}; opacity: ${p2Val > 5 ? 1 : 0};" />
-
             <path d="M 250,35 L 250,55 L 150,55" fill="none" class="base-line" />
-            <path d="M 250,35 L 250,55 L 150,55" fill="none" class="flux-line solar" 
-              style="stroke-dashoffset: ${normalOffset}; opacity: ${p3Val > 5 ? 1 : 0};" />
-            
             <path d="M 150,55 L 150,110" fill="none" class="base-line" />
-            <path d="M 150,55 L 150,110" fill="none" class="flux-line solar" 
-              style="stroke-dashoffset: ${normalOffset}; opacity: ${prodVal > 5 ? 1 : 0};" />
-
             <path d="M 35,110 L 150,110" fill="none" class="base-line" />
-            <path d="M 35,110 L 150,110" fill="none" class="flux-line ${netVal >= 0 ? 'grid-import' : 'grid-export'}" 
-              style="stroke-dashoffset: ${netVal >= 0 ? normalOffset : reverseOffset}; opacity: ${Math.abs(netVal) > 5 ? 1 : 0};" />
-
             <path d="M 150,110 L 265,110" fill="none" class="base-line" />
-            <path d="M 150,110 L 265,110" fill="none" class="flux-line home" 
-              style="stroke-dashoffset: ${normalOffset}; opacity: ${homeConso > 5 ? 1 : 0};" />
-
             <path d="M 150,110 L 150,175" fill="none" class="base-line" />
+
+            <path d="M 50,35 L 50,55 L 150,55" fill="none" class="flux-line solar" 
+              data-active="${p1Val > 5}" data-dir="normal" />
+
+            <path d="M 150,35 L 150,55" fill="none" class="flux-line solar" 
+              data-active="${p2Val > 5}" data-dir="normal" />
+
+            <path d="M 250,35 L 250,55 L 150,55" fill="none" class="flux-line solar" 
+              data-active="${p3Val > 5}" data-dir="normal" />
+            
+            <path d="M 150,55 L 150,110" fill="none" class="flux-line solar" 
+              data-active="${prodVal > 5}" data-dir="normal" />
+
+            <path d="M 35,110 L 150,110" fill="none" class="flux-line ${netVal >= 0 ? 'grid-import' : 'grid-export'}" 
+              data-active="${Math.abs(netVal) > 5}" data-dir="${netVal >= 0 ? 'normal' : 'reverse'}" />
+
+            <path d="M 150,110 L 265,110" fill="none" class="flux-line home" 
+              data-active="${homeConso > 5}" data-dir="normal" />
+
             <path d="M 150,110 L 150,175" fill="none" class="flux-line ${totalBattPower >= 0 ? 'batt-charge' : 'batt-discharge'}" 
-              style="stroke-dashoffset: ${totalBattPower >= 0 ? normalOffset : reverseOffset}; opacity: ${Math.abs(totalBattPower) > 5 ? 1 : 0};" />
+              data-active="${Math.abs(totalBattPower) > 5}" data-dir="${totalBattPower >= 0 ? 'normal' : 'reverse'}" />
 
 
             <g transform="translate(15, 5)">
@@ -357,13 +361,14 @@ class SolarMasterCard extends LitElement {
     .synoptic-container { background: rgba(255,255,255,0.01); border-radius: 12px; padding: 5px; border: 1px solid #111; display: flex; justify-content: center; }
     .synoptic-svg { width: 100%; max-height: 280px; overflow: visible; }
     
-    /* Câblage statique de fond */
-    .base-line { stroke: rgba(255,255,255,0.06); stroke-width: 3; stroke-linecap: round; }
+    /* Rails statiques */
+    .base-line { stroke: rgba(255,255,255,0.05); stroke-width: 3; stroke-linecap: round; }
     
-    /* Câblage actif (Pointillés) */
-    .flux-line { stroke-width: 3; stroke-linecap: round; stroke-dasharray: 4, 8; transition: opacity 0.3s ease; }
+    /* Flux ultra-fluides (Gérés par Web Animations API) */
+    .flux-line { stroke-width: 3; stroke-linecap: round; stroke-dasharray: 6, 6; opacity: 0; pointer-events: none; }
+    .flux-line[data-active="true"] { opacity: 1; }
     
-    /* Couleurs de flux */
+    /* Nuances de couleurs fines */
     .flux-line.solar { stroke: #ffc107; }
     .flux-line.home { stroke: #ffffff; }
     .flux-line.grid-import { stroke: #ff4444; }
@@ -382,7 +387,7 @@ class SolarMasterCard extends LitElement {
     .node-title { font-size: 8px; fill: #777; text-anchor: middle; font-weight: bold; }
     .node-value { font-size: 10px; fill: #fff; text-anchor: middle; font-weight: 900; }
 
-    /* Reste des éléments */
+    /* Reste du style */
     .info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .info-card { background: rgba(255,255,255,0.05); padding: 8px; border-radius: 8px; text-align: center; border: 1px solid #222; }
     .info-card span { font-size: 8px; color: #888; display: block; }
