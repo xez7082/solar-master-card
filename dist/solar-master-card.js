@@ -53,7 +53,7 @@ class SolarMasterCardEditor extends LitElement {
         ...[1, 2, 3, 4].map(i => [
           { name: `b${i}_n`, label: `Nom Bat ${i}`, selector: { text: {} } },
           { name: `b${i}_s`, label: `SOC % ${i}`, selector: { entity: {} } },
-          { name: `b${i}_out`, fill: `Puissance W ${i}`, selector: { entity: {} } },
+          { name: `b${i}_out`, label: `Puissance W ${i}`, selector: { entity: {} } },
           { name: `b${i}_t`, label: `Température ${i}`, selector: { entity: {} } }
         ]).flat()
       ],
@@ -85,14 +85,38 @@ customElements.define("solar-master-card-editor", SolarMasterCardEditor);
 
 /**
  * ==========================================
- * ⚡ CARTE PRINCIPALE SOLAIRE AVEC 3 PANNEAUX INDÉPENDANTS
+ * ⚡ CARTE PRINCIPALE SOLAIRE AVEC MOTEUR FLUX JAVASCRIPT
  * ==========================================
  */
 class SolarMasterCard extends LitElement {
   static getConfigElement() { return document.createElement("solar-master-card-editor"); }
-  static get properties() { return { hass: {}, config: {}, _tab: { type: String } }; }
+  static get properties() { return { hass: {}, config: {}, _tab: { type: String }, _offset: { type: Number } }; }
   
-  constructor() { super(); this._tab = 'SOLAIRE'; }
+  constructor() {
+    super();
+    this._tab = 'SOLAIRE';
+    this._offset = 0;
+    this._animInterval = null;
+  }
+
+  // Lancement du moteur d'animation interne dès que la carte s'affiche
+  connectedCallback() {
+    super.connectedCallback();
+    if (!this._animInterval) {
+      this._animInterval = setInterval(() => {
+        this._offset = (this._offset + 1) % 12; // Fait avancer le décalage de l'offset
+      }, 60); // Vitesse de rafraîchissement fluide (60ms)
+    }
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    if (this._animInterval) {
+      clearInterval(this._animInterval);
+      this._animInterval = null;
+    }
+  }
+
   setConfig(config) { this.config = config; }
 
   _getVal(id) {
@@ -127,7 +151,6 @@ class SolarMasterCard extends LitElement {
   _renderSolar() {
     const c = this.config;
     
-    // Récupération des 3 puissances de panneaux individuels
     const p1Val = Math.abs(parseFloat(this._getVal(c.p1_w).val)) || 0;
     const p2Val = Math.abs(parseFloat(this._getVal(c.p2_w).val)) || 0;
     const p3Val = Math.abs(parseFloat(this._getVal(c.p3_w).val)) || 0;
@@ -136,7 +159,6 @@ class SolarMasterCard extends LitElement {
     const netVal = parseFloat(this._getVal(c.conso_entity).val) || 0;
     const homeConso = Math.abs(parseFloat(this._getVal(c.main_cons).val)) || (prodVal + netVal);
 
-    // Calcul des puissances cumulées des batteries
     let totalBattPower = 0;
     let avgSoc = 0;
     let activeBats = 0;
@@ -149,89 +171,82 @@ class SolarMasterCard extends LitElement {
     }
     avgSoc = activeBats > 0 ? Math.round(avgSoc / activeBats) : 0;
 
+    // Calculs des offsets de lignes gérés par le moteur JS
+    const normalOffset = -this._offset;
+    const reverseOffset = this._offset;
+
     return html`
       <div class="page-solar">
         
         <div class="synoptic-container">
           <svg viewBox="0 0 300 210" class="synoptic-svg">
             
-            <path d="M 50,35 L 50,55 L 150,55" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2" />
-            <path d="M 150,35 L 150,55" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2" />
-            <path d="M 250,35 L 250,55 L 150,55" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2" />
+            <path d="M 50,35 L 50,55 L 150,55" fill="none" class="base-line" />
+            <path d="M 50,35 L 50,55 L 150,55" fill="none" class="flux-line solar" 
+              style="stroke-dashoffset: ${normalOffset}; opacity: ${p1Val > 5 ? 1 : 0};" />
+
+            <path d="M 150,35 L 150,55" fill="none" class="base-line" />
+            <path d="M 150,35 L 150,55" fill="none" class="flux-line solar" 
+              style="stroke-dashoffset: ${normalOffset}; opacity: ${p2Val > 5 ? 1 : 0};" />
+
+            <path d="M 250,35 L 250,55 L 150,55" fill="none" class="base-line" />
+            <path d="M 250,35 L 250,55 L 150,55" fill="none" class="flux-line solar" 
+              style="stroke-dashoffset: ${normalOffset}; opacity: ${p3Val > 5 ? 1 : 0};" />
             
-            <path d="M 150,55 L 150,110" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2" />
-            <path d="M 35,110 L 265,110" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2" />
-            <path d="M 150,110 L 150,175" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2" />
+            <path d="M 150,55 L 150,110" fill="none" class="base-line" />
+            <path d="M 150,55 L 150,110" fill="none" class="flux-line solar" 
+              style="stroke-dashoffset: ${normalOffset}; opacity: ${prodVal > 5 ? 1 : 0};" />
+
+            <path d="M 35,110 L 150,110" fill="none" class="base-line" />
+            <path d="M 35,110 L 150,110" fill="none" class="flux-line ${netVal >= 0 ? 'grid-import' : 'grid-export'}" 
+              style="stroke-dashoffset: ${netVal >= 0 ? normalOffset : reverseOffset}; opacity: ${Math.abs(netVal) > 5 ? 1 : 0};" />
+
+            <path d="M 150,110 L 265,110" fill="none" class="base-line" />
+            <path d="M 150,110 L 265,110" fill="none" class="flux-line home" 
+              style="stroke-dashoffset: ${normalOffset}; opacity: ${homeConso > 5 ? 1 : 0};" />
+
+            <path d="M 150,110 L 150,175" fill="none" class="base-line" />
+            <path d="M 150,110 L 150,175" fill="none" class="flux-line ${totalBattPower >= 0 ? 'batt-charge' : 'batt-discharge'}" 
+              style="stroke-dashoffset: ${totalBattPower >= 0 ? normalOffset : reverseOffset}; opacity: ${Math.abs(totalBattPower) > 5 ? 1 : 0};" />
+
 
             <g transform="translate(15, 5)">
               <rect width="70" height="30" rx="5" class="node-box solar-node"/>
               <text x="35" y="13" class="node-title">${c.p1_name || 'BEEM 1'}</text>
               <text x="35" y="25" class="node-value">${p1Val.toFixed(0)}W</text>
             </g>
-            ${p1Val > 5 ? html`
-              <circle r="3.5" fill="#ffc107">
-                <animateMotion dur="2.5s" repeatCount="indefinite" path="M 50,35 L 50,55 L 150,55" />
-              </circle>` : ''}
 
             <g transform="translate(115, 5)">
               <rect width="70" height="30" rx="5" class="node-box solar-node"/>
               <text x="35" y="13" class="node-title">${c.p2_name || 'BEEM 2'}</text>
               <text x="35" y="25" class="node-value">${p2Val.toFixed(0)}W</text>
             </g>
-            ${p2Val > 5 ? html`
-              <circle r="3.5" fill="#ffc107">
-                <animateMotion dur="2.5s" repeatCount="indefinite" path="M 150,35 L 150,55" />
-              </circle>` : ''}
 
             <g transform="translate(215, 5)">
               <rect width="70" height="30" rx="5" class="node-box solar-node"/>
               <text x="35" y="13" class="node-title">${c.p3_name || 'BEEM 3'}</text>
               <text x="35" y="25" class="node-value">${p3Val.toFixed(0)}W</text>
             </g>
-            ${p3Val > 5 ? html`
-              <circle r="3.5" fill="#ffc107">
-                <animateMotion dur="2.5s" repeatCount="indefinite" path="M 250,35 L 250,55 L 150,55" />
-              </circle>` : ''}
-
-            ${prodVal > 5 ? html`
-              <circle r="4" fill="#ffc107">
-                <animateMotion dur="2s" repeatCount="indefinite" path="M 150,55 L 150,110" />
-              </circle>` : ''}
-
 
             <g transform="translate(5, 95)">
-              <rect width="65" height="32" rx="6" class="node-box ${netVal >= 0 ? 'grid-import' : 'grid-export'}"/>
+              <rect width="65" height="32" rx="6" class="node-box ${netVal >= 0 ? 'grid-import-node' : 'grid-export-node'}"/>
               <text x="32" y="13" class="node-title">RÉSEAU</text>
               <text x="32" y="26" class="node-value">${Math.abs(netVal).toFixed(0)}W</text>
             </g>
-            ${Math.abs(netVal) > 5 ? html`
-              <circle r="4" fill="${netVal >= 0 ? '#ff4444' : '#00ff00'}">
-                <animateMotion dur="2.5s" repeatCount="indefinite" path="${netVal >= 0 ? 'M 35,110 L 150,110' : 'M 150,110 L 35,110'}" />
-              </circle>` : ''}
-
 
             <g transform="translate(230, 95)">
               <rect width="65" height="32" rx="6" class="node-box home-node"/>
               <text x="32" y="13" class="node-title">MAISON</text>
               <text x="32" y="26" class="node-value">${homeConso.toFixed(0)}W</text>
             </g>
-            ${homeConso > 5 ? html`
-              <circle r="4" fill="#ffffff">
-                <animateMotion dur="2.5s" repeatCount="indefinite" path="M 150,110 L 265,110" />
-              </circle>` : ''}
-
 
             <g transform="translate(110, 165)">
               <rect width="80" height="32" rx="6" class="node-box batt-node"/>
               <text x="40" y="13" class="node-title">3 BATT.</text>
               <text x="40" y="27" class="node-value">${avgSoc}% | ${totalBattPower.toFixed(0)}W</text>
             </g>
-            ${Math.abs(totalBattPower) > 5 ? html`
-              <circle r="4" fill="${totalBattPower >= 0 ? '#00f9f9' : '#ff9800'}">
-                <animateMotion dur="2.5s" repeatCount="indefinite" path="${totalBattPower >= 0 ? 'M 150,110 L 150,175' : 'M 150,175 L 150,110'}" />
-              </circle>` : ''}
 
-            <circle cx="150" cy="110" r="4" fill="#888" />
+            <circle cx="150" cy="110" r="4" fill="#666" />
           </svg>
         </div>
 
@@ -342,17 +357,32 @@ class SolarMasterCard extends LitElement {
     .synoptic-container { background: rgba(255,255,255,0.01); border-radius: 12px; padding: 5px; border: 1px solid #111; display: flex; justify-content: center; }
     .synoptic-svg { width: 100%; max-height: 280px; overflow: visible; }
     
-    .node-box { fill: #111; stroke: #333; stroke-width: 1.5; }
-    .solar-node { stroke: #ffc107; fill: rgba(255, 193, 7, 0.04); }
-    .home-node { stroke: #ffffff; fill: rgba(255, 255, 255, 0.04); }
-    .grid-import { stroke: #ff4444; fill: rgba(255, 68, 68, 0.04); }
-    .grid-export { stroke: #00ff00; fill: rgba(0, 255, 0, 0.04); }
-    .batt-node { stroke: #00f9f9; fill: rgba(0, 249, 249, 0.04); }
+    /* Câblage statique de fond */
+    .base-line { stroke: rgba(255,255,255,0.06); stroke-width: 3; stroke-linecap: round; }
     
-    .node-title { font-size: 8px; fill: #888; text-anchor: middle; font-weight: bold; }
+    /* Câblage actif (Pointillés) */
+    .flux-line { stroke-width: 3; stroke-linecap: round; stroke-dasharray: 4, 8; transition: opacity 0.3s ease; }
+    
+    /* Couleurs de flux */
+    .flux-line.solar { stroke: #ffc107; }
+    .flux-line.home { stroke: #ffffff; }
+    .flux-line.grid-import { stroke: #ff4444; }
+    .flux-line.grid-export { stroke: #00ff00; }
+    .flux-line.batt-charge { stroke: #00f9f9; }
+    .flux-line.batt-discharge { stroke: #ff9800; }
+
+    /* Noeuds boîtiers */
+    .node-box { fill: #0a0a0a; stroke: #222; stroke-width: 1.5; }
+    .solar-node { stroke: #ffc107; fill: rgba(255, 193, 7, 0.03); }
+    .home-node { stroke: #ffffff; fill: rgba(255, 255, 255, 0.03); }
+    .grid-import-node { stroke: #ff4444; fill: rgba(255, 68, 68, 0.03); }
+    .grid-export-node { stroke: #00ff00; fill: rgba(0, 255, 0, 0.03); }
+    .batt-node { stroke: #00f9f9; fill: rgba(0, 249, 249, 0.03); }
+    
+    .node-title { font-size: 8px; fill: #777; text-anchor: middle; font-weight: bold; }
     .node-value { font-size: 10px; fill: #fff; text-anchor: middle; font-weight: 900; }
 
-    /* Reste de la mise en page */
+    /* Reste des éléments */
     .info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .info-card { background: rgba(255,255,255,0.05); padding: 8px; border-radius: 8px; text-align: center; border: 1px solid #222; }
     .info-card span { font-size: 8px; color: #888; display: block; }
