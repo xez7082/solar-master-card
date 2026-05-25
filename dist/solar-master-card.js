@@ -124,13 +124,13 @@ class SolarMasterCard extends LitElement {
       </ha-card>`;
   }
 
-  _renderSolar() {
+_renderSolar() {
     const c = this.config;
-    const prodVal = parseFloat(this._getVal(c.total_now).val) || 0;
+    const prodVal = Math.abs(parseFloat(this._getVal(c.total_now).val)) || 0;
     const netVal = parseFloat(this._getVal(c.conso_entity).val) || 0;
-    const homeConso = parseFloat(this._getVal(c.main_cons).val) || (prodVal + netVal);
+    const homeConso = Math.abs(parseFloat(this._getVal(c.main_cons).val)) || (prodVal + netVal);
 
-    // Calcul des puissances cumulées des batteries configurées
+    // Calcul des puissances cumulées des batteries
     let totalBattPower = 0;
     let avgSoc = 0;
     let activeBats = 0;
@@ -143,26 +143,24 @@ class SolarMasterCard extends LitElement {
     }
     avgSoc = activeBats > 0 ? Math.round(avgSoc / activeBats) : 0;
 
-    // Dynamisation des vitesses d'animation (plus il y a de Watts, plus ça va vite)
-    const durSolar = prodVal > 50 ? `${Math.max(0.5, 4 - (prodVal / 1000))}s` : '0s';
-    const durHome = homeConso > 50 ? `${Math.max(0.5, 4 - (homeConso / 1000))}s` : '0s';
-    const durGrid = Math.abs(netVal) > 50 ? `${Math.max(0.5, 4 - (Math.abs(netVal) / 1000))}s` : '0s';
-    const durBatt = Math.abs(totalBattPower) > 50 ? `${Math.max(0.5, 4 - (Math.abs(totalBattPower) / 1000))}s` : '0s';
-
     return html`
       <div class="page-solar">
         
         <div class="synoptic-container">
           <svg viewBox="0 0 300 180" class="synoptic-svg">
             
-            <path d="M 150,25 L 150,90" class="flow-path" /> <path d="M 35,90 L 265,90" class="flow-path" />  <path d="M 150,90 L 150,155" class="flow-path" /> <g transform="translate(115, 5)">
+            <path d="M 150,25 L 150,90" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="2" />
+            <path d="M 35,90 L 265,90" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="2" />
+            <path d="M 150,90 L 150,155" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="2" />
+
+            <g transform="translate(115, 5)">
               <rect width="70" height="30" rx="6" class="node-box solar-node"/>
               <text x="35" y="14" class="node-title">BEEM</text>
               <text x="35" y="26" class="node-value">${prodVal.toFixed(0)}W</text>
             </g>
-            ${prodVal > 50 ? html`
-              <circle r="3.5" fill="#ffc107" style="filter: drop-shadow(0 0 3px #ffc107);">
-                <animateMotion dur="${durSolar}" repeatCount="indefinite" path="M 150,25 L 150,90" />
+            ${prodVal > 5 ? html`
+              <circle r="4" fill="#ffc107">
+                <animateMotion dur="2.5s" repeatCount="indefinite" path="M 150,25 L 150,90" />
               </circle>` : ''}
 
             <g transform="translate(5, 75)">
@@ -170,9 +168,9 @@ class SolarMasterCard extends LitElement {
               <text x="32" y="13" class="node-title">RÉSEAU</text>
               <text x="32" y="26" class="node-value">${Math.abs(netVal).toFixed(0)}W</text>
             </g>
-            ${Math.abs(netVal) > 50 ? html`
-              <circle r="3.5" fill="${netVal >= 0 ? '#ff4444' : '#00ff00'}" style="filter: drop-shadow(0 0 3px ${netVal >= 0 ? '#ff4444' : '#00ff00'});">
-                <animateMotion dur="${durGrid}" repeatCount="indefinite" path="${netVal >= 0 ? 'M 35,90 L 150,90' : 'M 150,90 L 35,90'}" />
+            ${Math.abs(netVal) > 5 ? html`
+              <circle r="4" fill="${netVal >= 0 ? '#ff4444' : '#00ff00'}">
+                <animateMotion dur="2.5s" repeatCount="indefinite" path="${netVal >= 0 ? 'M 35,90 L 150,90' : 'M 150,90 L 35,90'}" />
               </circle>` : ''}
 
             <g transform="translate(230, 75)">
@@ -180,9 +178,9 @@ class SolarMasterCard extends LitElement {
               <text x="32" y="13" class="node-title">MAISON</text>
               <text x="32" y="26" class="node-value">${homeConso.toFixed(0)}W</text>
             </g>
-            ${homeConso > 50 ? html`
-              <circle r="3.5" fill="#ffffff" style="filter: drop-shadow(0 0 3px #fff);">
-                <animateMotion dur="${durHome}" repeatCount="indefinite" path="M 150,90 L 265,90" />
+            ${homeConso > 5 ? html`
+              <circle r="4" fill="#ffffff">
+                <animateMotion dur="2.5s" repeatCount="indefinite" path="M 150,90 L 265,90" />
               </circle>` : ''}
 
             <g transform="translate(110, 145)">
@@ -190,12 +188,12 @@ class SolarMasterCard extends LitElement {
               <text x="40" y="13" class="node-title">3 BATT.</text>
               <text x="40" y="27" class="node-value">${avgSoc}% | ${totalBattPower.toFixed(0)}W</text>
             </g>
-            ${Math.abs(totalBattPower) > 50 ? html`
-              <circle r="3.5" fill="${totalBattPower >= 0 ? '#00f9f9' : '#ff9800'}" style="filter: drop-shadow(0 0 3px ${totalBattPower >= 0 ? '#00f9f9' : '#ff9800'});">
-                <animateMotion dur="${durBatt}" repeatCount="indefinite" path="${totalBattPower >= 0 ? 'M 150,90 L 150,155' : 'M 150,155 L 150,90'}" />
+            ${Math.abs(totalBattPower) > 5 ? html`
+              <circle r="4" fill="${totalBattPower >= 0 ? '#00f9f9' : '#ff9800'}">
+                <animateMotion dur="2.5s" repeatCount="indefinite" path="${totalBattPower >= 0 ? 'M 150,90 L 150,155' : 'M 150,155 L 150,90'}" />
               </circle>` : ''}
 
-            <circle cx="150" cy="90" r="4" fill="#555" />
+            <circle cx="150" cy="90" r="4" fill="#888" />
           </svg>
         </div>
 
@@ -208,7 +206,6 @@ class SolarMasterCard extends LitElement {
         </div>
       </div>`;
   }
-
   _renderWeather() {
     const c = this.config;
     const sun = this.hass.states['sun.sun'];
