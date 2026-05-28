@@ -196,6 +196,32 @@ class SolarMasterCard extends LitElement {
             <ha-icon icon="${isImport ? 'mdi:transmission-tower' : 'mdi:transmission-tower-export'}"></ha-icon>
             <span>${Math.abs(consoVal).toFixed(0)} <em>W</em></span>
             <small>${isImport ? 'IMPORT' : 'EXPORT'}</small>
+            <!-- Flux animé import/export -->
+            <svg width="52" height="10" style="margin-top:2px;overflow:visible">
+              <defs>
+                <filter id="fglow" x="-50%" y="-50%" width="200%" height="200%">
+                  <feGaussianBlur stdDeviation="1.5" result="b"/>
+                  <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
+              </defs>
+              <!-- Ligne de fond -->
+              <line x1="2" y1="5" x2="50" y2="5"
+                stroke="${isImport ? 'rgba(255,82,82,0.15)' : 'rgba(0,230,118,0.15)'}"
+                stroke-width="2" stroke-linecap="round"/>
+              <!-- Flux animé -->
+              <line x1="${isImport ? 2 : 50}" y1="5" x2="${isImport ? 50 : 2}" y2="5"
+                stroke="${isImport ? '#ff5252' : '#00e676'}"
+                stroke-width="2" stroke-linecap="round"
+                stroke-dasharray="6 5" filter="url(#fglow)">
+                <animate attributeName="stroke-dashoffset"
+                  from="11" to="0" dur="0.7s"
+                  repeatCount="indefinite" calcMode="linear"/>
+              </line>
+              <!-- Flèche bout -->
+              <polygon
+                points="${isImport ? '48,2 53,5 48,8' : '4,2 -1,5 4,8'}"
+                fill="${isImport ? '#ff5252' : '#00e676'}" filter="url(#fglow)"/>
+            </svg>
           </div>
 
           <!-- Centre : production + autoconso côte à côte -->
@@ -285,48 +311,132 @@ class SolarMasterCard extends LitElement {
       </div>`;
   }
 
-  /* ── Tab: MÉTÉO ── */
+  /* ── Helpers empruntés de Khan SkyCard ── */
+
+  /** Retourne l'heure locale HH:MM depuis un ISO HA
+   *  Corrige le bug HA : next_rising/setting bascule sur demain après l'événement.
+   *  Si l'événement est à plus de 18h dans le futur → on recule d'un jour.  */
+  _nearestHHMM(iso) {
+    if (!iso) return '--:--';
+    try {
+      const d = new Date(iso);
+      if ((d - Date.now()) > 18 * 3600000) d.setDate(d.getDate() - 1);
+      return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+    } catch { return '--:--'; }
+  }
+
+  /** Calcule la position du soleil sur l'arc Bézier viewBox 0 0 200 70
+   *  rise/set sont en HH:MM locaux corrigés.
+   *  Retourne { bx, by, t, night, rise, set } */
+  _calcSunPos() {
+    const attrs = this.hass?.states['sun.sun']?.attributes;
+    const rise  = this._nearestHHMM(attrs?.next_rising);
+    const set   = this._nearestHHMM(attrs?.next_setting);
+    const toMin = s => { const [h,m] = s.split(':').map(Number); return h * 60 + m; };
+    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+    const RISE = toMin(rise), SET = toMin(set);
+    const dayLen = SET - RISE;
+    const t = dayLen > 0 ? Math.max(0, Math.min(1, (nowMin - RISE) / dayLen)) : 0.5;
+    const night = attrs?.elevation != null ? attrs.elevation < 0 : (nowMin < RISE || nowMin > SET);
+    // Bézier : gauche(10,62) → sommet(100,8) → droite(190,62)
+    const bx = Math.round((1-t)*(1-t)*10 + 2*(1-t)*t*100 + t*t*190);
+    const by = Math.round((1-t)*(1-t)*62 + 2*(1-t)*t*8  + t*t*62);
+    return { bx, by, t, night, rise, set };
+  }
+
+  /** SVG du soleil photorealiste (4 couches glow + core) centré sur (cx,cy) */
+  _sunSVG(cx, cy) {
+    return `
+      <circle cx="${cx}" cy="${cy}" r="28" fill="rgba(255,200,50,0.07)">
+        <animate attributeName="r" values="26;34;26" dur="3.6s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0.06;0.14;0.06" dur="3.6s" repeatCount="indefinite"/>
+      </circle>
+      <circle cx="${cx}" cy="${cy}" r="18" fill="rgba(255,220,100,0.16)"/>
+      <circle cx="${cx}" cy="${cy}" r="11" fill="rgba(255,240,160,0.35)"/>
+      <circle cx="${cx}" cy="${cy}" r="6.5" fill="rgba(255,255,220,0.72)"/>
+      <circle cx="${cx}" cy="${cy}" r="5">
+        <animate attributeName="fill" values="#ffffff;#fffde0;#ffffff" dur="3.6s" repeatCount="indefinite"/>
+      </circle>`;
+  }
+
+  /** SVG de la lune (croissant géométriquement exact) centré sur (cx,cy) */
+  _moonSVG(cx, cy) {
+    const known = new Date('2026-05-16T10:01:00Z').getTime();
+    const cycle = 29.530588853 * 24 * 3600000;
+    const phase = ((Date.now() - known) % cycle + cycle) % cycle / cycle;
+    const p     = ((phase % 1) + 1) % 1;
+    const r     = 7;
+    const uid   = 'mn' + Math.abs(Math.round(p * 1000));
+    const waxing = p < 0.5;
+    const cx_s = (waxing ? -1 : 1) * r * (1 - Math.cos(p * Math.PI * 2));
+    const gxPct = waxing ? '64%' : '36%';
+    return `
+      <defs>
+        <radialGradient id="${uid}g" cx="${gxPct}" cy="28%" r="68%">
+          <stop offset="0%" stop-color="#f0f4ff"/>
+          <stop offset="45%" stop-color="#c0cad8"/>
+          <stop offset="100%" stop-color="#6a7080"/>
+        </radialGradient>
+        <mask id="${uid}m">
+          <rect x="${cx-r-1}" y="${cy-r-1}" width="${(r+1)*2}" height="${(r+1)*2}" fill="black"/>
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="white"/>
+          <circle cx="${cx + cx_s}" cy="${cy}" r="${r}" fill="black"/>
+        </mask>
+      </defs>
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(8,15,45,0.55)"/>
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${uid}g)" mask="url(#${uid}m)"/>
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(200,220,255,0.5)" stroke-width="1" mask="url(#${uid}m)"/>`;
+  }
+
+  /* ── Tab: MÉTÉO ── (arc corrigé + soleil photorealiste + lune SVG) */
   _renderWeather() {
     const c   = this.config;
     const sun = this.hass.states['sun.sun'];
     if (!sun) return html`<div class="err">☀️ Entité <code>sun.sun</code> introuvable.</div>`;
 
-    const elevation      = sun.attributes.elevation ?? 0;
-    const azimuth        = sun.attributes.azimuth   ?? 180;
-    const isAboveHorizon = elevation > 0;
-    const sx = Math.round(10 + ((azimuth % 360) / 360) * 180);
-    const sy = Math.round(Math.max(4, 34 - Math.max(0, elevation) * 0.32));
+    const { bx, by, night, rise, set } = this._calcSunPos();
+    const elevation = sun.attributes.elevation ?? 0;
 
     const moonState = this.hass.states[c.moon_entity]?.state;
     const moonMap = {
-      new_moon:        '🌑 Nouvelle lune',
-      waxing_crescent: '🌒 Croissant croissant',
-      first_quarter:   '🌓 Premier quartier',
-      waxing_gibbous:  '🌔 Gibbeuse croissante',
-      full_moon:       '🌕 Pleine lune',
-      waning_gibbous:  '🌖 Gibbeuse décroissante',
-      last_quarter:    '🌗 Dernier quartier',
-      waning_crescent: '🌘 Dernier croissant'
+      new_moon:'🌑 Nouvelle lune', waxing_crescent:'🌒 Croissant croissant',
+      first_quarter:'🌓 Premier quartier', waxing_gibbous:'🌔 Gibbeuse croissante',
+      full_moon:'🌕 Pleine lune', waning_gibbous:'🌖 Gibbeuse décroissante',
+      last_quarter:'🌗 Dernier quartier', waning_crescent:'🌘 Dernier croissant'
     };
+
+    const sunMoonSVG = night
+      ? this._moonSVG(bx, by)
+      : this._sunSVG(bx, by);
 
     return html`
       <div class="page page-weather">
         <div class="sun-arc-box">
-          <svg viewBox="0 0 200 30" xmlns="http://www.w3.org/2000/svg"
+          <svg viewBox="0 0 200 70" xmlns="http://www.w3.org/2000/svg"
             style="width:100%;display:block;overflow:visible;">
-            <line x1="8" y1="26" x2="192" y2="26" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
-            <path d="M 10,26 A 90,20 0 0 1 190,26" fill="none"
-              stroke="${isAboveHorizon ? 'rgba(255,193,7,0.18)' : 'rgba(255,255,255,0.05)'}"
+            <defs>
+              <radialGradient id="sunGlowG" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="rgba(255,230,80,0.6)"/>
+                <stop offset="100%" stop-color="rgba(255,180,0,0)"/>
+              </radialGradient>
+            </defs>
+            <!-- Horizon -->
+            <line x1="8" y1="62" x2="192" y2="62"
+              stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
+            <!-- Points lever/coucher -->
+            <circle cx="10"  cy="62" r="3" fill="#f5c842"/>
+            <circle cx="190" cy="62" r="3" fill="#e05030"/>
+            <!-- Arc de référence Bézier -->
+            <path d="M 10,62 Q 100,8 190,62" fill="none"
+              stroke="${night ? 'rgba(160,185,255,0.18)' : 'rgba(255,193,7,0.22)'}"
               stroke-width="1.5" stroke-dasharray="5,3"/>
-            <circle cx="${sx}" cy="${Math.max(3, sy - 8)}" r="5"
-              fill="${isAboveHorizon ? '#ffc107' : '#334'}"
-              style="filter:${isAboveHorizon ? 'drop-shadow(0 0 5px #ffc107)' : 'none'}"/>
-            ${isAboveHorizon ? html`<circle cx="${sx}" cy="${Math.max(3, sy - 8)}" r="10" fill="rgba(255,193,7,0.12)"/>` : ''}
+            <!-- Soleil ou Lune -->
+            ${sunMoonSVG}
           </svg>
           <div class="sun-times">
-            <span>🌅 ${this._fmtTime(sun.attributes.next_rising)}</span>
+            <span>🌅 ${rise}</span>
             <span class="sun-elev">${elevation.toFixed(1)}°</span>
-            <span>🌇 ${this._fmtTime(sun.attributes.next_setting)}</span>
+            <span>🌇 ${set}</span>
           </div>
         </div>
 
