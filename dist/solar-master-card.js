@@ -196,32 +196,9 @@ class SolarMasterCard extends LitElement {
             <ha-icon icon="${isImport ? 'mdi:transmission-tower' : 'mdi:transmission-tower-export'}"></ha-icon>
             <span>${Math.abs(consoVal).toFixed(0)} <em>W</em></span>
             <small>${isImport ? 'IMPORT' : 'EXPORT'}</small>
-            <!-- Flux animé import/export -->
-            <svg width="52" height="10" style="margin-top:2px;overflow:visible">
-              <defs>
-                <filter id="fglow" x="-50%" y="-50%" width="200%" height="200%">
-                  <feGaussianBlur stdDeviation="1.5" result="b"/>
-                  <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-                </filter>
-              </defs>
-              <!-- Ligne de fond -->
-              <line x1="2" y1="5" x2="50" y2="5"
-                stroke="${isImport ? 'rgba(255,82,82,0.15)' : 'rgba(0,230,118,0.15)'}"
-                stroke-width="2" stroke-linecap="round"/>
-              <!-- Flux animé -->
-              <line x1="${isImport ? 2 : 50}" y1="5" x2="${isImport ? 50 : 2}" y2="5"
-                stroke="${isImport ? '#ff5252' : '#00e676'}"
-                stroke-width="2" stroke-linecap="round"
-                stroke-dasharray="6 5" filter="url(#fglow)">
-                <animate attributeName="stroke-dashoffset"
-                  from="11" to="0" dur="0.7s"
-                  repeatCount="indefinite" calcMode="linear"/>
-              </line>
-              <!-- Flèche bout -->
-              <polygon
-                points="${isImport ? '48,2 53,5 48,8' : '4,2 -1,5 4,8'}"
-                fill="${isImport ? '#ff5252' : '#00e676'}" filter="url(#fglow)"/>
-            </svg>
+            <div class="flow-dots ${isImport ? 'flow-import' : 'flow-export'}">
+              <span></span><span></span><span></span>
+            </div>
           </div>
 
           <!-- Centre : production + autoconso côte à côte -->
@@ -579,37 +556,39 @@ class SolarMasterCard extends LitElement {
     .nav-item span { font-size: 8px; font-weight: 700; letter-spacing: .8px; }
 
     /* ── Page base ── */
-    .page { display: flex; flex-direction: column; gap: 10px; height: 100%; }
+    .page { display: flex; flex-direction: column; gap: 7px; height: 100%; }
 
     /* ── SOLAR top row ── */
     .top-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .net-box { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px 8px; border-radius: 14px; min-width: 62px; gap: 3px; border: 1px solid var(--clr-border); background: var(--clr-panel); font-weight: 700; font-size: 14px; }
-    .net-box ha-icon { --mdc-icon-size: 20px; }
+    .net-box { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 7px 6px; border-radius: 14px; min-width: 58px; gap: 2px; border: 1px solid var(--clr-border); background: var(--clr-panel); font-weight: 700; font-size: 13px; }
+    .net-box ha-icon { --mdc-icon-size: 18px; }
     .net-box small { font-size: 8px; font-weight: 600; letter-spacing: .6px; opacity: .7; }
     .net-box.transparent { background: transparent; border-color: transparent; }
     .import { color: var(--clr-red);   background: rgba(255,82,82,.08)!important;  border-color: rgba(255,82,82,.2)!important; }
     .export { color: var(--clr-green); background: rgba(0,230,118,.08)!important; border-color: rgba(0,230,118,.2)!important; }
 
-    /* ── Centre production + autoconso ── */
+    /* Dots de flux animés */
+    .flow-dots { display: flex; gap: 3px; align-items: center; margin-top: 1px; }
+    .flow-dots span { width: 5px; height: 5px; border-radius: 50%; opacity: 0; }
+    .flow-import span { background: var(--clr-red); }
+    .flow-export span { background: var(--clr-green); }
+    .flow-dots span:nth-child(1) { animation: flowPulse .9s ease-in-out -.6s infinite; }
+    .flow-dots span:nth-child(2) { animation: flowPulse .9s ease-in-out -.3s infinite; }
+    .flow-dots span:nth-child(3) { animation: flowPulse .9s ease-in-out 0s  infinite; }
+    @keyframes flowPulse { 0%,100%{opacity:.15} 50%{opacity:1;box-shadow:0 0 4px currentColor} }
+
     .center-prod { flex: 1; text-align: center; }
-    .month-label { font-size: 9px; letter-spacing: 2px; color: var(--clr-muted); font-weight: 600; margin-bottom: 4px; }
-
-    .prod-ac-row {
-      display: flex; align-items: center; justify-content: center; gap: 0;
-    }
+    .month-label { font-size: 9px; letter-spacing: 2px; color: var(--clr-muted); font-weight: 600; margin-bottom: 2px; }
+    .prod-ac-row { display: flex; align-items: center; justify-content: center; gap: 0; }
     .prod-col { display: flex; flex-direction: column; align-items: center; }
-    .big-w { font-size: 34px; font-weight: 900; color: var(--clr-amber); line-height: 1; text-shadow: 0 0 20px rgba(255,193,7,.5); }
-    .big-w .unit-w { font-size: 14px; font-weight: 400; color: var(--clr-amber); opacity: .7; }
-    .target-info { font-size: 10px; color: #999; margin-top: 2px; }
+    .big-w { font-size: 30px; font-weight: 900; color: var(--clr-amber); line-height: 1; text-shadow: 0 0 20px rgba(255,193,7,.5); }
+    .big-w .unit-w { font-size: 13px; font-weight: 400; color: var(--clr-amber); opacity: .7; }
+    .target-info { font-size: 10px; color: #999; margin-top: 1px; }
     .unit-kwh { color: var(--clr-cyan); font-style: normal; }
-
-    /* Séparateur vertical */
-    .ac-divider { width: 1px; height: 44px; background: rgba(255,255,255,0.1); margin: 0 10px; }
-
-    /* Autoconso jour */
+    .ac-divider { width: 1px; height: 38px; background: rgba(255,255,255,0.1); margin: 0 8px; }
     .ac-col { display: flex; flex-direction: column; align-items: center; }
-    .ac-pct { font-size: 28px; font-weight: 900; color: var(--clr-green); line-height: 1; text-shadow: 0 0 14px rgba(0,230,118,.5); }
-    .ac-unit { font-size: 13px; font-style: normal; opacity: .8; }
+    .ac-pct { font-size: 24px; font-weight: 900; color: var(--clr-green); line-height: 1; text-shadow: 0 0 14px rgba(0,230,118,.5); }
+    .ac-unit { font-size: 11px; font-style: normal; opacity: .8; }
     .ac-label { font-size: 8px; color: #888; font-weight: 600; letter-spacing: .6px; margin-top: 2px; text-align: center; line-height: 1.3; }
 
     /* ── Progress ── */
@@ -627,7 +606,7 @@ class SolarMasterCard extends LitElement {
       display: flex; align-items: center; gap: 8px;
       background: rgba(0,100,200,0.08);
       border: 1px solid rgba(100,180,255,0.15);
-      border-radius: 10px; padding: 7px 12px;
+      border-radius: 10px; padding: 5px 10px;
     }
     .ac-nuit-icon { color: #6ab4ff; --mdc-icon-size: 16px; flex-shrink: 0; }
     .ac-nuit-label { font-size: 9px; font-weight: 700; color: #7ab8ff; letter-spacing: .5px; flex: 1; }
@@ -636,9 +615,9 @@ class SolarMasterCard extends LitElement {
     .ac-nuit-unit { font-size: 9px; font-style: normal; color: #6ab4ff; }
 
     /* ── Neon rings ── */
-    .neon-grid { display: flex; justify-content: space-around; align-items: center; gap: 6px; }
-    .neon-item { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-    .neon-ring { position: relative; width: 90px; height: 90px; }
+    .neon-grid { display: flex; justify-content: space-around; align-items: center; gap: 4px; }
+    .neon-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .neon-ring { position: relative; width: 75px; height: 75px; }
     .ring-svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
     .arc-1 { stroke: var(--clr-amber); filter: drop-shadow(0 0 4px var(--clr-amber)); }
     .arc-2 { stroke: var(--clr-cyan);  filter: drop-shadow(0 0 4px var(--clr-cyan)); }
