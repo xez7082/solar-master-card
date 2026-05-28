@@ -639,11 +639,12 @@ class SolarMasterCard extends LitElement {
 
     /* ── WEATHER ── */
     .page-weather { height: 100%; }
-    .sun-arc-box { background: var(--clr-panel); border: 1px solid var(--clr-border); border-radius: 14px; padding: 6px 12px 5px; flex-shrink: 0; }
-    .sun-times { display: flex; justify-content: space-between; font-size: 11px; color: #bbb; font-weight: 600; margin-top: 3px; }
+    .sun-arc-box { background: var(--clr-panel); border: 1px solid var(--clr-border); border-radius: 14px; padding: 5px 12px 4px; flex-shrink: 0; }
+    .sun-arc-box svg { display: block; width: 100%; height: 44px; }
+    .sun-times { display: flex; justify-content: space-between; font-size: 11px; color: #bbb; font-weight: 600; margin-top: 2px; }
     .sun-elev { color: var(--clr-amber); font-weight: 800; }
-    .moon-row { display: flex; align-items: center; gap: 10px; background: var(--clr-panel); border: 1px solid var(--clr-border); border-radius: 10px; padding: 6px 14px; flex-shrink: 0; }
-    .moon-icon { font-size: 15px; } .moon-text { font-size: 12px; color: #ddd; }
+    .moon-row { display: flex; align-items: center; gap: 10px; background: var(--clr-panel); border: 1px solid var(--clr-border); border-radius: 10px; padding: 5px 14px; flex-shrink: 0; }
+    .moon-icon { font-size: 14px; } .moon-text { font-size: 12px; color: #ddd; }
     .w-grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 5px; flex: 1; min-height: 0; }
     .w-card { background: var(--clr-panel); border: 1px solid var(--clr-border); border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
     .w-icon { color: var(--clr-cyan); --mdc-icon-size: 15px; }
