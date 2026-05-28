@@ -365,63 +365,76 @@ class SolarMasterCard extends LitElement {
       <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(200,220,255,0.5)" stroke-width="1" mask="url(#${uid}m)"/>`;
   }
 
-  /* ── Tab: MÉTÉO ── (arc corrigé + soleil photorealiste + lune SVG) */
+  /** Choisit l'image de fond selon la météo + heure */
+  _skyKey(condition, night, t) {
+    const cond = (condition || '').toLowerCase();
+    const isDawn = !night && t < 0.18;
+    const isDusk = !night && t > 0.82;
+    if (cond.includes('thunder') || cond.includes('lightning')) return 'sky-thunderstorm';
+    if (cond.includes('snow') || cond.includes('sleet') || cond.includes('hail')) return 'sky-snowy-day';
+    if (cond.includes('fog') || cond.includes('mist') || cond.includes('haze')) return 'sky-fog-day';
+    if (cond.includes('rain') || cond.includes('drizzle') || cond.includes('pour')) return night ? 'sky-rainy-night' : 'sky-rainy-day';
+    if (cond.includes('cloud') && !cond.includes('partly')) return night ? 'sky-cloudy-night' : 'sky-cloudy-day';
+    if (cond.includes('partly') || cond.includes('overcast')) return night ? 'sky-partlycloudy-night' : 'sky-partlycloudy-day';
+    // Clear / sunny
+    if (night) return 'sky-night-clear';
+    if (isDawn) return 'sky-clear-dawn';
+    if (isDusk) return 'sky-clear-dusk';
+    return 'sky-clear-day';
+  }
+
+  /* ── Tab: MÉTÉO ── (fond photographique dynamique) */
   _renderWeather() {
     const c   = this.config;
     const sun = this.hass.states['sun.sun'];
     if (!sun) return html`<div class="err">☀️ Entité <code>sun.sun</code> introuvable.</div>`;
 
-    const { bx, by, night, rise, set } = this._calcSunPos();
+    const { bx, by, t, night, rise, set } = this._calcSunPos();
     const elevation = sun.attributes.elevation ?? 0;
+    const weatherState = c.weather_entity ? (this.hass.states[c.weather_entity]?.state || '') : '';
+    const skyImg = `/local/sky/${this._skyKey(weatherState, night, t)}.png`;
 
     const moonState = this.hass.states[c.moon_entity]?.state;
     const moonMap = {
-      new_moon:'🌑 Nouvelle lune', waxing_crescent:'🌒 Croissant croissant',
-      first_quarter:'🌓 Premier quartier', waxing_gibbous:'🌔 Gibbeuse croissante',
+      new_moon:'🌑 Nouvelle lune', waxing_crescent:'🌒 Croissant',
+      first_quarter:'🌓 1er quartier', waxing_gibbous:'🌔 Gibbeuse croissante',
       full_moon:'🌕 Pleine lune', waning_gibbous:'🌖 Gibbeuse décroissante',
       last_quarter:'🌗 Dernier quartier', waning_crescent:'🌘 Dernier croissant'
     };
-
-    const sunMoonSVG = night
-      ? this._moonSVG(bx, by)
-      : this._sunSVG(bx, by);
+    const sunMoonSVG = night ? this._moonSVG(bx, by) : this._sunSVG(bx, by);
 
     return html`
       <div class="page page-weather">
-        <div class="sun-arc-box">
+        <!-- Fond photographique plein cadre -->
+        <div class="sky-bg" style="background-image:url('${skyImg}')"></div>
+        <div class="sky-fade"></div>
+
+        <!-- Arc soleil/lune -->
+        <div class="sky-arc-wrap">
           <svg viewBox="0 0 200 48" xmlns="http://www.w3.org/2000/svg"
-            style="width:100%;display:block;overflow:visible;">
-            <defs>
-              <radialGradient id="sunGlowG" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="rgba(255,230,80,0.6)"/>
-                <stop offset="100%" stop-color="rgba(255,180,0,0)"/>
-              </radialGradient>
-            </defs>
-            <!-- Horizon -->
-            <line x1="8" y1="42" x2="192" y2="42"
-              stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
-            <!-- Points lever/coucher -->
+            style="width:100%;height:44px;display:block;overflow:visible;">
+            <line x1="8" y1="42" x2="192" y2="42" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
             <circle cx="10"  cy="42" r="3" fill="#f5c842"/>
             <circle cx="190" cy="42" r="3" fill="#e05030"/>
-            <!-- Arc de référence Bézier -->
             <path d="M 10,42 Q 100,4 190,42" fill="none"
-              stroke="${night ? 'rgba(160,185,255,0.18)' : 'rgba(255,193,7,0.22)'}"
+              stroke="${night ? 'rgba(160,185,255,0.3)' : 'rgba(255,210,50,0.4)'}"
               stroke-width="1.5" stroke-dasharray="5,3"/>
-            <!-- Soleil ou Lune positionné sur l'arc -->
             ${sunMoonSVG}
           </svg>
-          <div class="sun-times">
+          <div class="sky-times">
             <span>🌅 ${rise}</span>
-            <span class="sun-elev">${elevation.toFixed(1)}°</span>
+            <span class="sky-elev">${elevation.toFixed(1)}°</span>
             <span>🌇 ${set}</span>
           </div>
         </div>
 
-        <div class="moon-row">
-          <span class="moon-icon">🌙</span>
-          <span class="moon-text">${moonMap[moonState] || moonState || 'Phase inconnue'}</span>
+        <!-- Phase de lune -->
+        <div class="sky-moon-row">
+          <span>🌙</span>
+          <span>${moonMap[moonState] || moonState || 'Phase inconnue'}</span>
         </div>
 
+        <!-- Grille données météo -->
         <div class="w-grid">
           ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => {
             const eId = c[`w${i}_e`];
@@ -638,18 +651,82 @@ class SolarMasterCard extends LitElement {
     .ic-unit { font-size: 9px; font-weight: 400; color: var(--clr-cyan); font-style: normal; }
 
     /* ── WEATHER ── */
-    .page-weather { height: 100%; }
-    .sun-arc-box { background: var(--clr-panel); border: 1px solid var(--clr-border); border-radius: 14px; padding: 5px 12px 4px; flex-shrink: 0; }
-    .sun-arc-box svg { display: block; width: 100%; height: 44px; }
-    .sun-times { display: flex; justify-content: space-between; font-size: 11px; color: #bbb; font-weight: 600; margin-top: 2px; }
-    .sun-elev { color: var(--clr-amber); font-weight: 800; }
-    .moon-row { display: flex; align-items: center; gap: 10px; background: var(--clr-panel); border: 1px solid var(--clr-border); border-radius: 10px; padding: 5px 14px; flex-shrink: 0; }
-    .moon-icon { font-size: 14px; } .moon-text { font-size: 12px; color: #ddd; }
-    .w-grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 5px; flex: 1; min-height: 0; }
-    .w-card { background: var(--clr-panel); border: 1px solid var(--clr-border); border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+    .page-weather {
+      position: relative; height: 100%; overflow: hidden;
+      border-radius: 10px; margin: -14px -14px -6px;
+      padding: 14px 14px 6px;
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    /* Image de fond plein cadre */
+    .sky-bg {
+      position: absolute; inset: 0;
+      background-size: cover; background-position: center top;
+      border-radius: 10px;
+      transition: background-image 1.2s ease;
+      z-index: 0;
+    }
+    /* Fondu bas pour lisibilité */
+    .sky-fade {
+      position: absolute; inset: 0; z-index: 1; pointer-events: none;
+      background: linear-gradient(to bottom,
+        rgba(0,0,0,0.05) 0%,
+        rgba(0,0,0,0.15) 40%,
+        rgba(0,0,0,0.60) 72%,
+        rgba(0,0,0,0.82) 100%);
+      border-radius: 10px;
+    }
+    /* Éléments au-dessus du fond */
+    .sky-arc-wrap, .sky-moon-row, .w-grid { position: relative; z-index: 2; }
+
+    /* Arc soleil */
+    .sky-arc-wrap {
+      background: rgba(0,0,0,0.25);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 12px; padding: 5px 12px 4px;
+      flex-shrink: 0;
+    }
+    .sky-times {
+      display: flex; justify-content: space-between;
+      font-size: 11px; color: #eee; font-weight: 700;
+      margin-top: 2px; text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+    }
+    .sky-elev { color: var(--clr-amber); }
+
+    /* Lune */
+    .sky-moon-row {
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(0,0,0,0.28);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px; padding: 5px 14px;
+      font-size: 12px; color: #eee;
+      flex-shrink: 0;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+    }
+
+    /* Grille météo */
+    .w-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 5px; flex: 1; min-height: 0;
+    }
+    .w-card {
+      background: rgba(0,0,0,0.30);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 10px;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 2px;
+    }
     .w-icon { color: var(--clr-cyan); --mdc-icon-size: 15px; }
-    .w-label { font-size: 8px; color: #aaa; font-weight: 600; letter-spacing: .4px; text-align: center; line-height: 1.1; }
-    .w-val { font-size: 15px; font-weight: 900; color: white; }
+    .w-label {
+      font-size: 8px; color: rgba(255,255,255,0.75);
+      font-weight: 600; letter-spacing: .4px;
+      text-align: center; line-height: 1.1;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.7);
+    }
+    .w-val { font-size: 15px; font-weight: 900; color: white; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
     .w-unit { font-size: 9px; font-weight: 400; color: var(--clr-cyan); font-style: normal; }
 
     /* ── BATTERY ── */
