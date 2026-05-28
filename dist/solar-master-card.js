@@ -660,7 +660,9 @@ class SolarMasterCard extends LitElement {
     /* Image de fond plein cadre */
     .sky-bg {
       position: absolute; inset: 0;
-      background-size: cover; background-position: center top;
+      background-size: 100% auto;
+      background-position: center 0%;
+      background-repeat: no-repeat;
       border-radius: 10px;
       transition: background-image 1.2s ease;
       z-index: 0;
