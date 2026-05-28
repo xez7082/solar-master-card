@@ -338,23 +338,23 @@ class SolarMasterCard extends LitElement {
     const dayLen = SET - RISE;
     const t = dayLen > 0 ? Math.max(0, Math.min(1, (nowMin - RISE) / dayLen)) : 0.5;
     const night = attrs?.elevation != null ? attrs.elevation < 0 : (nowMin < RISE || nowMin > SET);
-    // Bézier : gauche(10,62) → sommet(100,8) → droite(190,62)
+    // Bézier : gauche(10,42) → sommet(100,4) → droite(190,42)
     const bx = Math.round((1-t)*(1-t)*10 + 2*(1-t)*t*100 + t*t*190);
-    const by = Math.round((1-t)*(1-t)*62 + 2*(1-t)*t*8  + t*t*62);
+    const by = Math.round((1-t)*(1-t)*42 + 2*(1-t)*t*4  + t*t*42);
     return { bx, by, t, night, rise, set };
   }
 
   /** SVG du soleil photorealiste (4 couches glow + core) centré sur (cx,cy) */
   _sunSVG(cx, cy) {
     return `
-      <circle cx="${cx}" cy="${cy}" r="28" fill="rgba(255,200,50,0.07)">
-        <animate attributeName="r" values="26;34;26" dur="3.6s" repeatCount="indefinite"/>
+      <circle cx="${cx}" cy="${cy}" r="20" fill="rgba(255,200,50,0.07)">
+        <animate attributeName="r" values="18;24;18" dur="3.6s" repeatCount="indefinite"/>
         <animate attributeName="opacity" values="0.06;0.14;0.06" dur="3.6s" repeatCount="indefinite"/>
       </circle>
-      <circle cx="${cx}" cy="${cy}" r="18" fill="rgba(255,220,100,0.16)"/>
-      <circle cx="${cx}" cy="${cy}" r="11" fill="rgba(255,240,160,0.35)"/>
-      <circle cx="${cx}" cy="${cy}" r="6.5" fill="rgba(255,255,220,0.72)"/>
-      <circle cx="${cx}" cy="${cy}" r="5">
+      <circle cx="${cx}" cy="${cy}" r="13" fill="rgba(255,220,100,0.16)"/>
+      <circle cx="${cx}" cy="${cy}" r="8" fill="rgba(255,240,160,0.35)"/>
+      <circle cx="${cx}" cy="${cy}" r="5" fill="rgba(255,255,220,0.72)"/>
+      <circle cx="${cx}" cy="${cy}" r="4">
         <animate attributeName="fill" values="#ffffff;#fffde0;#ffffff" dur="3.6s" repeatCount="indefinite"/>
       </circle>`;
   }
@@ -412,7 +412,7 @@ class SolarMasterCard extends LitElement {
     return html`
       <div class="page page-weather">
         <div class="sun-arc-box">
-          <svg viewBox="0 0 200 70" xmlns="http://www.w3.org/2000/svg"
+          <svg viewBox="0 0 200 48" xmlns="http://www.w3.org/2000/svg"
             style="width:100%;display:block;overflow:visible;">
             <defs>
               <radialGradient id="sunGlowG" cx="50%" cy="50%" r="50%">
@@ -421,16 +421,16 @@ class SolarMasterCard extends LitElement {
               </radialGradient>
             </defs>
             <!-- Horizon -->
-            <line x1="8" y1="62" x2="192" y2="62"
+            <line x1="8" y1="42" x2="192" y2="42"
               stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
             <!-- Points lever/coucher -->
-            <circle cx="10"  cy="62" r="3" fill="#f5c842"/>
-            <circle cx="190" cy="62" r="3" fill="#e05030"/>
+            <circle cx="10"  cy="42" r="3" fill="#f5c842"/>
+            <circle cx="190" cy="42" r="3" fill="#e05030"/>
             <!-- Arc de référence Bézier -->
-            <path d="M 10,62 Q 100,8 190,62" fill="none"
+            <path d="M 10,42 Q 100,4 190,42" fill="none"
               stroke="${night ? 'rgba(160,185,255,0.18)' : 'rgba(255,193,7,0.22)'}"
               stroke-width="1.5" stroke-dasharray="5,3"/>
-            <!-- Soleil ou Lune -->
+            <!-- Soleil ou Lune positionné sur l'arc -->
             ${sunMoonSVG}
           </svg>
           <div class="sun-times">
