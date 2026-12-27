@@ -1,5 +1,7 @@
 # ☀️ Solar Master Card
 
+[![Discord](https://img.shields.io/discord/1586764429154975865?color=7289da&logo=discord&logoColor=white)](https://discord.gg/KV7V337FuM)
+
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
 ![version](https://img.shields.io/badge/version-48.9.8-blue.svg?style=for-the-badge)
 ![license](https://img.shields.io/badge/license-MIT-green.svg?style=for-the-badge)
