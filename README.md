@@ -9,7 +9,6 @@
 *Anciennement « Solar Master Card ».*
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-![version](https://img.shields.io/badge/version-48.9.9-blue.svg?style=for-the-badge)
 ![license](https://img.shields.io/badge/license-MIT-green.svg?style=for-the-badge)
 ![hass_version](https://img.shields.io/badge/Home%20Assistant-2024.1+-blueviolet.svg?style=for-the-badge)
 
