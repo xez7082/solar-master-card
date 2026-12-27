@@ -1,6 +1,6 @@
 {
   "name": "solar-master-card",
-  "version": "1.0.0",
+  "version": "48.9.8",
   "description": "Carte solaire multi-équipements",
   "main": "dist/solar-master-card.js",
   "keywords": [
@@ -9,5 +9,7 @@
     "lovelace",
     "custom-card"
   ],
-  "author": "TonPseudo"
+  "author": "xez7082",
+  "license": "MIT",
+  "repository": "github:xez7082/solar-master-card"
 }
